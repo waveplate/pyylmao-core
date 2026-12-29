@@ -16,7 +16,11 @@ from .command_install import (
     install_from_checkout,
     repository_path,
 )
-from .sysdeps import install_directory_dependencies, read_system_requirements
+from .sysdeps import (
+    find_outdated_git_requirements,
+    install_directory_dependencies,
+    read_system_requirements,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +55,25 @@ def _install_requirements(command: Path) -> None:
         + (core_stamp.read_bytes() if core_stamp.is_file() else b"")
     )
     digest = hashlib.sha256(fingerprint_input).hexdigest()
-    if stamp.is_file() and stamp.read_text(encoding="utf-8") == digest:
+    stamp_matches = stamp.is_file() and stamp.read_text(encoding="utf-8") == digest
+
+    resolved_git, outdated_git = find_outdated_git_requirements(requirements)
+    if stamp_matches and not outdated_git:
         return
-    logger.info("Installing dependencies for command %s", command.name)
+    if outdated_git:
+        logger.info(
+            "Updating git dependencies for command %s: %s",
+            command.name,
+            ", ".join(r.package or r.repo_url for r in outdated_git),
+        )
+    else:
+        logger.info("Installing dependencies for command %s", command.name)
     try:
-        install_directory_dependencies(command)
+        install_directory_dependencies(
+            command,
+            reinstall_packages=[r.package for r in outdated_git if r.package],
+            reinstall_specs=[r.raw_spec for r in outdated_git],
+        )
     except subprocess.CalledProcessError as error:
         raise ValueError(f"dependency installation failed (exit {error.returncode})") from error
     stamp.parent.mkdir(parents=True, exist_ok=True)
