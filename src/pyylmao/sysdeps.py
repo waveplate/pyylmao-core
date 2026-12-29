@@ -172,6 +172,25 @@ def pip_install_command(
     return [sys.executable, "-m", "pip", "install", *find_links, *args]
 
 
+def clean_broken_dist_info() -> list[str]:
+    """Remove incomplete *.dist-info directories missing METADATA (e.g. from interrupted installs)."""
+    import sysconfig
+
+    removed: list[str] = []
+    purelib = sysconfig.get_path("purelib")
+    if not purelib:
+        return removed
+    site_packages = Path(purelib)
+    if not site_packages.is_dir():
+        return removed
+    for entry in site_packages.glob("*.dist-info"):
+        if entry.is_dir() and not (entry / "METADATA").is_file():
+            logger.warning("Removing corrupted dist-info directory missing METADATA: %s", entry)
+            shutil.rmtree(entry, ignore_errors=True)
+            removed.append(entry.name)
+    return removed
+
+
 def install_directory_dependencies(
     directory: Path,
     *,
@@ -190,6 +209,7 @@ def install_directory_dependencies(
     if not any(line.strip() and not line.lstrip().startswith(b"#") for line in content.splitlines()):
         return
 
+    clean_broken_dist_info()
     cmd = pip_install_command("-r", requirements_name, wheel_dirs=wheel_dirs)
     subprocess.run(
         cmd,
