@@ -8,7 +8,7 @@ Access submodules via attribute access, which loads them on demand.
 from importlib import import_module
 from typing import List
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 _SUBMODULES: List[str] = [
     "acl",

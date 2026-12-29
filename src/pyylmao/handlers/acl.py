@@ -1,14 +1,21 @@
+import re
 import shlex
 import logging
-from pyylmao.acl import acl_manager, Role
+from pyylmao.acl import (
+    Role,
+    acl_manager,
+    add_ignored_hostmask,
+    list_ignored_hostmasks,
+    remove_ignored_hostmask,
+)
 
 logger = logging.getLogger(__name__)
 
 metadata = {
-    "pattern": r"^([!?])(register|login|passwd|acl)(?:\s+(.+))?$",
+    "pattern": r"^([!?])(register|login|passwd|acl|ignore|unignore|ignores)(?:\s+(.+))?$",
     "trigger_on": ["pubmsg", "privmsg"],
-    "description": "Access Control List management, user registration, and backup login authentication",
-    "usage": "!register <username> <password> | !login <username> <password> | !passwd <new-password> | !acl register <username> <password> [ident@host] | !acl <get|set|del|list|users|role|user|messages|whoami> [args...]"
+    "description": "Access Control List management, user registration, hostmask ignores, and login authentication",
+    "usage": "!register <user> <pw> | !login <user> <pw> | !passwd <pw> | !ignore <regex> | !unignore <regex> | !ignores | !acl <get|set|del|list|users|role|user|messages|whoami|ignore|unignore|ignores> [args...]"
 }
 
 async def handle(args, connection, channel, nickname, username, hostname):
@@ -40,15 +47,51 @@ async def handle(args, connection, channel, nickname, username, hostname):
         f"  {BOLD}!acl users{RESET} - {ITALIC}List all registered user accounts and roles{RESET}\n"
         f"  {BOLD}!acl role <username> <role>{RESET} - {ITALIC}Update a user's role (OWNER, ADMIN, REGISTERED, etc.){RESET}\n"
         f"  {BOLD}!acl user <username> <hostmask> <role>{RESET} - {ITALIC}Directly create a user with a role and hostmask mapping{RESET}\n"
-        f"  {BOLD}!acl messages [on|off]{RESET} - {ITALIC}Turn on/off showing access denied messages in general{RESET}"
+        f"  {BOLD}!acl messages [on|off]{RESET} - {ITALIC}Turn on/off showing access denied messages in general{RESET}\n"
+        f"  {BOLD}!ignore <regexp>{RESET} / {BOLD}!unignore <regexp>{RESET} / {BOLD}!ignores{RESET} - {ITALIC}Manage hostmask ignore regexps (OWNER only){RESET}"
     )
 
-    # 1. Handle usage requested (?acl, ?register, ?login, ?passwd)
+    def _handle_ignore(ignore_cmd: str, pattern: str | None) -> str:
+        if user.role != Role.OWNER:
+            return f"{BOLD}{COLOR_RED}Error:{RESET} Only {BOLD}acl.OWNER{RESET} may manage hostmask ignores."
+        if ignore_cmd == "ignores" or (ignore_cmd == "ignore" and not pattern):
+            patterns = list_ignored_hostmasks()
+            if not patterns:
+                return "No hostmask ignore regexps configured."
+            return "Hostmask ignore regexps:\n" + "\n".join(
+                f"  {idx}. {val}" for idx, val in enumerate(patterns, start=1)
+            )
+        if not pattern:
+            return f"{BOLD}{COLOR_RED}Error:{RESET} Usage: {BOLD}!{ignore_cmd} <regexp>{RESET}"
+        if ignore_cmd == "ignore":
+            try:
+                added = add_ignored_hostmask(pattern)
+            except re.error as exc:
+                return f"Invalid hostmask regexp: {exc}"
+            except Exception:
+                logger.error("Failed to add hostmask ignore", exc_info=True)
+                return "Failed to save hostmask ignore regexp."
+            if not added:
+                return f"Hostmask ignore regexp already exists: {pattern}"
+            return f"Ignoring hostmasks matching: {pattern}"
+        try:
+            removed = remove_ignored_hostmask(pattern)
+        except Exception:
+            logger.error("Failed to remove hostmask ignore", exc_info=True)
+            return "Failed to remove hostmask ignore regexp."
+        if not removed:
+            return f"Hostmask ignore regexp not found: {pattern}"
+        return f"Removed hostmask ignore regexp: {pattern}"
+
+    # 1. Handle usage requested (?acl, ?register, ?login, ?passwd, ?ignore)
     if prefix == "?":
         return help_message
 
     # 2. Authenticate current sender using hostmask
     user = acl_manager.authenticate_irc(nickname, username, hostname)
+
+    if cmd in ("ignore", "unignore", "ignores"):
+        return _handle_ignore(cmd, rest or None)
     
     # Parse rest string safely
     sub_args = []
@@ -245,5 +288,9 @@ async def handle(args, connection, channel, nickname, username, hostname):
             else:
                 return f"{BOLD}{COLOR_RED}Error:{RESET} Invalid value '{BOLD}{value}{RESET}'. Use: on, off"
             
+        elif action in ("ignore", "unignore", "ignores"):
+            pattern_arg = rest.split(None, 1)[1].strip() if len(rest.split(None, 1)) > 1 else None
+            return _handle_ignore(action, pattern_arg)
+
         else:
-            return f"{BOLD}{COLOR_RED}Error:{RESET} Unknown ACL action: '{BOLD}{action}{RESET}'. Supported: register, get, set, del, list, users, role, user, messages, whoami"
+            return f"{BOLD}{COLOR_RED}Error:{RESET} Unknown ACL action: '{BOLD}{action}{RESET}'. Supported: register, get, set, del, list, users, role, user, messages, whoami, ignore, unignore, ignores"

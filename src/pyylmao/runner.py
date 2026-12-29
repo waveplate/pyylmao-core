@@ -482,7 +482,7 @@ async def handle_custom_commands(event: MessageEvent):
 
 async def process_message(event: MessageEvent):
     try:
-        from pyylmao.handlers.ignore import is_ignored
+        from pyylmao.acl import is_ignored
 
         if is_ignored(event.nickname, event.username, event.hostname):
             logger.debug(

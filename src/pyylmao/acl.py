@@ -1,5 +1,6 @@
 from __future__ import annotations
 import os
+import re
 import ast
 import json
 import sqlite3
@@ -7,9 +8,10 @@ import hashlib
 import secrets
 import operator
 import logging
+import threading
 from enum import IntEnum
 from contextlib import contextmanager
-from typing import Optional, Any, Callable, Dict, List, Union, Literal
+from typing import Optional, Any, Callable, Dict, List, Pattern, Union, Literal
 
 logger = logging.getLogger(__name__)
 
@@ -984,6 +986,113 @@ class ACLManager:
 
 # Global standard manager instance for easy import and reuse
 acl_manager = ACLManager()
+
+
+# ---------------------------------------------------------------------------
+# Persistent regex hostmask ignores (merged into ACL)
+# ---------------------------------------------------------------------------
+
+_ignore_patterns_lock = threading.RLock()
+_ignore_pattern_strings: tuple[str, ...] | None = None
+_ignore_compiled_patterns: tuple[Pattern[str], ...] = ()
+
+
+def _ignore_store():
+    from pyylmao.kv.backends.sqlite import KvContext
+    return KvContext("pyylmao.ignore")
+
+
+def _compile_ignore_patterns(patterns: list[str]) -> tuple[Pattern[str], ...]:
+    compiled = []
+    for pattern in patterns:
+        try:
+            compiled.append(re.compile(pattern))
+        except re.error as exc:
+            logger.warning("Skipping invalid stored hostmask ignore %r: %s", pattern, exc)
+    return tuple(compiled)
+
+
+def _load_ignore_patterns() -> tuple[str, ...]:
+    global _ignore_pattern_strings, _ignore_compiled_patterns
+
+    with _ignore_patterns_lock:
+        if _ignore_pattern_strings is not None:
+            return _ignore_pattern_strings
+
+        try:
+            stored = _ignore_store().get("hostmasks", default=[]).expect(list)
+            patterns = [value for value in stored if isinstance(value, str)]
+        except Exception:
+            logger.error("Failed to load hostmask ignores", exc_info=True)
+            patterns = []
+
+        _ignore_pattern_strings = tuple(patterns)
+        _ignore_compiled_patterns = _compile_ignore_patterns(patterns)
+        return _ignore_pattern_strings
+
+
+def reset_ignore_cache() -> None:
+    """Clear the in-memory hostmask ignore cache."""
+    global _ignore_pattern_strings, _ignore_compiled_patterns
+    with _ignore_patterns_lock:
+        _ignore_pattern_strings = None
+        _ignore_compiled_patterns = ()
+
+
+def list_ignored_hostmasks() -> tuple[str, ...]:
+    """Return configured hostmask ignore regular expressions."""
+    return _load_ignore_patterns()
+
+
+def add_ignored_hostmask(pattern: str) -> bool:
+    """Persist a validated hostmask ignore regexp; return False if already present."""
+    global _ignore_pattern_strings, _ignore_compiled_patterns
+
+    re.compile(pattern)
+    with _ignore_patterns_lock:
+        patterns = list(_load_ignore_patterns())
+        if pattern in patterns:
+            return False
+        patterns.append(pattern)
+        _ignore_store().set("hostmasks", patterns).expect()
+        _ignore_pattern_strings = tuple(patterns)
+        _ignore_compiled_patterns = _compile_ignore_patterns(patterns)
+        return True
+
+
+def remove_ignored_hostmask(pattern: str) -> bool:
+    """Remove an exact hostmask ignore regexp; return False if not configured."""
+    global _ignore_pattern_strings, _ignore_compiled_patterns
+
+    with _ignore_patterns_lock:
+        patterns = list(_load_ignore_patterns())
+        if pattern not in patterns:
+            return False
+        patterns.remove(pattern)
+        _ignore_store().set("hostmasks", patterns).expect()
+        _ignore_pattern_strings = tuple(patterns)
+        _ignore_compiled_patterns = _compile_ignore_patterns(patterns)
+        return True
+
+
+def build_hostmask(nickname: str, username: str, hostname: str) -> str:
+    """Build the complete IRC hostmask as observed on an event."""
+    return f"{nickname}!{username}@{hostname}"
+
+
+def is_ignored(nickname: str, username: str, hostname: str) -> bool:
+    """Return whether an IRC identity matches a hostmask ignore, except ACL owners."""
+    if not (nickname and username and hostname):
+        return False
+
+    user = acl_manager.authenticate_irc(nickname, username, hostname)
+    if user.role == Role.OWNER:
+        return False
+
+    hostmask = build_hostmask(nickname, username, hostname)
+    _load_ignore_patterns()
+    with _ignore_patterns_lock:
+        return any(pattern.search(hostmask) for pattern in _ignore_compiled_patterns)
 
 
 if __name__ == "__main__":
