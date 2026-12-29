@@ -16,7 +16,6 @@ _SUBMODULES: List[str] = [
     "utils",
     "common",
     "handlers",
-    "helpers",
     "logger",
     "ircbot",
     "kv",

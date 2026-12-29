@@ -1,3 +1,4 @@
+ansi2irc>=0.1.0
 deepdiff
 durations
 fancyjson>=0.1.0

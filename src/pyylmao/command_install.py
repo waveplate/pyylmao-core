@@ -80,11 +80,9 @@ def install_from_checkout(
             raise ValueError("_kv_initial.json must contain a JSON object")
 
         if install_dependencies:
-            subprocess.run(
-                [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"],
-                cwd=package,
-                check=True,
-            )
+            from .sysdeps import install_directory_dependencies
+
+            install_directory_dependencies(package)
 
         if destination.exists() or destination.is_symlink():
             raise FileExistsError(f"Command already exists at {destination}")

@@ -229,9 +229,12 @@ def ensure_packages(code: Optional[str] = None, packages: List[str] = []):
             if pkg in sys.modules or importlib.util.find_spec(pkg):
                 result["status"] = "exists"
             else:
-                UV_BIN = os.path.join(VENV_DIR, "bin", "uv")
+                from pyylmao.sysdeps import PYTHON_TO_APT_PACKAGES, ensure_system_packages, pip_install_command
                 try:
-                    subprocess.check_call([UV_BIN, "pip", "install", pkg])
+                    sys_pkgs = PYTHON_TO_APT_PACKAGES.get(pkg.strip().lower().replace("_", "-"), ())
+                    if sys_pkgs:
+                        ensure_system_packages(sys_pkgs)
+                    subprocess.check_call(pip_install_command(pkg))
                     if importlib.util.find_spec(pkg):
                         result["status"] = "installed"
                     else:

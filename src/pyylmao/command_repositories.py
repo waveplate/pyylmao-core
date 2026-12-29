@@ -16,6 +16,7 @@ from .command_install import (
     install_from_checkout,
     repository_path,
 )
+from .sysdeps import install_directory_dependencies, read_system_requirements
 
 logger = logging.getLogger(__name__)
 
@@ -31,27 +32,32 @@ def enabled_commands(config: dict) -> list[str]:
 
 def _install_requirements(command: Path) -> None:
     requirements = command / "requirements.txt"
-    if not requirements.is_file():
-        return
-    content = requirements.read_bytes()
-    if not any(line.strip() and not line.lstrip().startswith(b"#") for line in content.splitlines()):
+    req_bytes = requirements.read_bytes() if requirements.is_file() else b""
+    has_py_reqs = any(
+        line.strip() and not line.lstrip().startswith(b"#")
+        for line in req_bytes.splitlines()
+    )
+    sys_pkgs = read_system_requirements(command)
+    if not has_py_reqs and not sys_pkgs:
         return
 
     environment = Path(os.environ.get("PYYLMAO_VENV", sys.prefix))
     stamp = environment / ".pyylmao-command-dependencies" / command.name
     core_stamp = environment / ".pyylmao-dependencies.sha256"
-    digest = hashlib.sha256(content + (core_stamp.read_bytes() if core_stamp.is_file() else b"")).hexdigest()
+    fingerprint_input = (
+        req_bytes
+        + b"\0sys:"
+        + ",".join(sys_pkgs).encode("utf-8")
+        + (core_stamp.read_bytes() if core_stamp.is_file() else b"")
+    )
+    digest = hashlib.sha256(fingerprint_input).hexdigest()
     if stamp.is_file() and stamp.read_text(encoding="utf-8") == digest:
         return
-    logger.info("Installing requirements for command %s", command.name)
+    logger.info("Installing dependencies for command %s", command.name)
     try:
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-r", "requirements.txt"],
-            cwd=command, check=True, stdin=subprocess.DEVNULL,
-            env={**os.environ, "PIP_NO_INPUT": "1", "GIT_TERMINAL_PROMPT": "0"},
-        )
+        install_directory_dependencies(command)
     except subprocess.CalledProcessError as error:
-        raise ValueError(f"dependency installation failed (pip exit {error.returncode})") from error
+        raise ValueError(f"dependency installation failed (exit {error.returncode})") from error
     stamp.parent.mkdir(parents=True, exist_ok=True)
     stamp.write_text(digest, encoding="utf-8")
 

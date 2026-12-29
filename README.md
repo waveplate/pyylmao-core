@@ -6,17 +6,18 @@ scheduler, output routing, and optional KV web explorer.
 
 ## Installation
 
-Until `fancyjson` is published to a remote repository, install it alongside
-`pyylmao-core` (for example from a sibling checkout or built wheel):
+Until `fancyjson` and `ansi2irc` are published to a remote repository, install
+them alongside `pyylmao-core` (for example from sibling checkouts or built
+wheels):
 
 ```sh
-python -m pip install ../fancyjson .
+python -m pip install ../fancyjson ../ansi2irc .
 ```
 
 Or from built wheels:
 
 ```sh
-python -m pip install --find-links ../fancyjson/dist dist/pyylmao_core-0.1.0-py3-none-any.whl
+uv pip install --find-links ../fancyjson/dist --find-links ../ansi2irc/dist dist/pyylmao_core-0.1.0-py3-none-any.whl
 ```
 
 ## Building a wheel
