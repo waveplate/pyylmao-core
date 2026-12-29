@@ -383,6 +383,20 @@ class PyylmaoIRCBot(Bot):
             raw_event=event,
         )
 
+    def _nickserv_credentials(self):
+        cfg = self.config
+        legacy = cfg.get('nickserv')
+        legacy_user = None
+        legacy_pw = None
+        if isinstance(legacy, dict):
+            legacy_user = legacy.get('username') or legacy.get('user') or legacy.get('account')
+            legacy_pw = legacy.get('password') or legacy.get('pass')
+        elif isinstance(legacy, str) and legacy:
+            legacy_pw = legacy
+        user = cfg.get('nickserv_username') or cfg.get('nickserv_user') or legacy_user or ''
+        pw = cfg.get('nickserv_password') or legacy_pw or ''
+        return str(user).strip(), str(pw)
+
     def on_welcome(self, connection, event):
         logger.info("IRC Connected: RPL_WELCOME")
 
@@ -411,15 +425,17 @@ class PyylmaoIRCBot(Bot):
             set_irc_sender(_send_line)
         except Exception: pass
 
-        pw = self.config.get('nickserv')
-        if pw:
+        ns_user, ns_pw = self._nickserv_credentials()
+        if ns_pw:
             logger.info("IDENTIFYing to NickServ…")
-            connection.privmsg('NickServ', f'IDENTIFY {pw}')
+            identify_cmd = f"IDENTIFY {ns_user} {ns_pw}" if ns_user else f"IDENTIFY {ns_pw}"
+            connection.privmsg('NickServ', identify_cmd)
         else:
             self._join_channels(connection)
 
     def on_396(self, connection, event):
-        if self.config.get('nickserv') and not self._joined:
+        _, ns_pw = self._nickserv_credentials()
+        if ns_pw and not self._joined:
             self._join_channels(connection)
 
     def on_login_failed(self, connection, event):
