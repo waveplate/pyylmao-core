@@ -1,0 +1,2741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PyyLmao Key-Value Explorer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-base: #060814;
+            --bg-card: rgba(12, 18, 36, 0.6);
+            --bg-surface: rgba(16, 24, 48, 0.85);
+            --bg-input: rgba(10, 15, 30, 0.6);
+            --border-light: rgba(255, 255, 255, 0.08);
+            --border-glow: rgba(0, 242, 254, 0.15);
+            
+            --accent-cyan: #00f2fe;
+            --accent-blue: #4facfe;
+            --accent-pink: #ff007f;
+            --accent-purple: #a78bfa;
+            --accent-green: #34d399;
+            --accent-amber: #fbbf24;
+            --accent-red: #ef4444;
+            
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            
+            --font-sans: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(0, 242, 254, 0.04) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(255, 0, 127, 0.03) 0%, transparent 40%),
+                radial-gradient(circle at 50% 50%, rgba(79, 172, 254, 0.02) 0%, transparent 60%);
+        }
+
+        header {
+            padding: 1rem 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border-light);
+            background: rgba(6, 8, 20, 0.85);
+            backdrop-filter: blur(12px);
+            z-index: 10;
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            box-shadow: 0 0 10px var(--accent-cyan);
+        }
+
+        .logo-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: -0.025em;
+            background: linear-gradient(135deg, #fff, #94a3b8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .logo-subtitle {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-weight: 400;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.2rem 0.5rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-light);
+        }
+
+        .db-status-widget {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.4rem 0.8rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-light);
+            font-size: 0.875rem;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            box-shadow: 0 0 8px var(--accent-green);
+        }
+
+        .status-dot.loading {
+            background: var(--accent-amber);
+            box-shadow: 0 0 8px var(--accent-amber);
+            animation: pulse 1.5s infinite;
+        }
+
+        .status-dot.error {
+            background: var(--accent-red);
+            box-shadow: 0 0 8px var(--accent-red);
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+
+        .btn-icon {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 0.2rem;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .btn-icon:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .app-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .left-pane {
+            width: 420px;
+            min-width: 250px;
+            max-width: 800px;
+            border-right: 1px solid var(--border-light);
+            background: rgba(8, 12, 24, 0.45);
+            backdrop-filter: blur(15px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .resizer {
+            width: 6px;
+            cursor: col-resize;
+            background: transparent;
+            z-index: 10;
+            transition: background 0.2s;
+            margin-right: -3px;
+            margin-left: -3px;
+            flex-shrink: 0;
+        }
+
+        .resizer:hover, .resizer.resizing {
+            background: var(--accent-blue);
+            box-shadow: 0 0 8px var(--accent-blue);
+        }
+
+        .left-pane-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .pane-title {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .search-container {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 0.6rem 0.8rem 0.6rem 2.2rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            color: #fff;
+            font-family: var(--font-sans);
+            font-size: 0.875rem;
+            outline: none;
+            transition: all 0.2s;
+        }
+
+        .search-input:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 10px rgba(79, 172, 254, 0.15);
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 0.75rem;
+            color: var(--text-muted);
+            pointer-events: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        /* Context Menu Styles */
+        .context-menu {
+            position: absolute;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            padding: 0.35rem 0;
+            min-width: 160px;
+            z-index: 1000;
+            display: none;
+            flex-direction: column;
+            animation: fadeIn 0.1s ease;
+        }
+
+        .context-menu-item {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            gap: 0.5rem;
+        }
+
+        .context-menu-item:hover {
+            background: rgba(79, 172, 254, 0.1);
+            color: #fff;
+        }
+
+        .context-menu-item.disabled {
+            opacity: 0.4;
+            pointer-events: none;
+        }
+
+        .context-menu-divider {
+            height: 1px;
+            background: var(--border-light);
+            margin: 0.35rem 0;
+        }
+
+        #tree-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem 0;
+        }
+
+        .tree-node {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tree-node-row {
+            display: flex;
+            align-items: center;
+            padding: 0.45rem 1rem 0.45rem 0.5rem;
+            margin: 0.05rem 0.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            border: 1px solid transparent;
+            font-size: 0.875rem;
+            gap: 0.35rem;
+        }
+
+        .tree-node-row:hover {
+            background: rgba(255, 255, 255, 0.02);
+            border-color: var(--border-light);
+        }
+
+        .tree-node-row.active {
+            background: rgba(79, 172, 254, 0.08);
+            border-color: rgba(79, 172, 254, 0.25);
+            box-shadow: 0 0 12px rgba(79, 172, 254, 0.05);
+        }
+
+        .tree-node-row.active .node-key {
+            color: #fff;
+            font-weight: 500;
+        }
+
+        .toggle-click-target {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        .tree-lines {
+            font-family: var(--font-mono);
+            color: var(--text-muted);
+            opacity: 0.5;
+            white-space: pre;
+            flex-shrink: 0;
+        }
+
+        .node-toggle {
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            width: 16px;
+            display: inline-block;
+            text-align: center;
+        }
+
+        .node-toggle-spacer {
+            width: 16px;
+            display: inline-block;
+        }
+
+        .node-key {
+            color: var(--text-primary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .node-size {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        .node-preview {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: right;
+            padding-left: 0.5rem;
+            opacity: 0.85;
+            margin-left: auto;
+            max-width: 180px;
+        }
+
+        .node-type-badge {
+            font-size: 0.65rem;
+            font-family: var(--font-mono);
+            font-weight: 600;
+            padding: 0.1rem 0.35rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.02em;
+        }
+
+        .type-dict { background: rgba(59, 130, 246, 0.12); color: var(--accent-blue); }
+        .type-list { background: rgba(139, 92, 246, 0.12); color: var(--accent-purple); }
+        .type-str { background: rgba(16, 185, 129, 0.12); color: var(--accent-green); }
+        .type-int, .type-float { background: rgba(245, 158, 11, 0.12); color: var(--accent-amber); }
+        .type-bool { background: rgba(236, 72, 153, 0.12); color: var(--accent-pink); }
+        .type-nonetype { background: rgba(107, 114, 128, 0.12); color: var(--text-muted); }
+
+        .load-more-row {
+            display: flex;
+            align-items: center;
+            padding: 0.45rem 1rem 0.45rem 0.5rem;
+            margin: 0.05rem 0.5rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            gap: 0.35rem;
+        }
+
+        .load-more-btn {
+            font-size: 0.75rem;
+            color: var(--accent-blue);
+            cursor: pointer;
+            text-decoration: underline;
+            font-weight: 500;
+        }
+
+        .load-more-btn:hover {
+            color: var(--accent-cyan);
+        }
+
+        #search-results-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .search-result-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            padding: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .search-result-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--accent-blue);
+        }
+
+        .result-path {
+            font-family: var(--font-mono);
+            font-size: 0.875rem;
+            color: var(--accent-cyan);
+            word-break: break-all;
+            margin-bottom: 0.35rem;
+        }
+
+        .result-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .result-preview {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        mark.highlight {
+            background: rgba(0, 242, 254, 0.35);
+            color: #fff;
+            border-radius: 2px;
+            padding: 0 2px;
+        }
+
+        .right-pane {
+            flex: 1;
+            background: rgba(4, 6, 12, 0.25);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .breadcrumbs-bar {
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border-light);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(10, 15, 30, 0.3);
+            gap: 1rem;
+        }
+
+        .breadcrumbs {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+            font-size: 0.9375rem;
+        }
+
+        .breadcrumb-item {
+            color: var(--text-secondary);
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .breadcrumb-item:hover {
+            color: #fff;
+        }
+
+        .breadcrumb-item.active {
+            color: var(--accent-cyan);
+            font-weight: 500;
+            cursor: default;
+        }
+
+        .breadcrumb-separator {
+            color: var(--text-muted);
+            opacity: 0.5;
+            font-size: 0.8rem;
+        }
+
+        .right-pane-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .detail-viewport {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .welcome-pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .welcome-title {
+            font-size: 1.75rem;
+            font-weight: 600;
+            background: linear-gradient(135deg, #fff, var(--text-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .welcome-icon {
+            font-size: 3rem;
+            background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 0.5rem;
+        }
+
+        .glass-panel {
+            background: var(--bg-card);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.35);
+            backdrop-filter: blur(10px);
+            transition: all 0.3s;
+        }
+
+        .glass-panel:hover {
+            border-color: rgba(255, 255, 255, 0.12);
+        }
+
+        .node-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .meta-card {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .meta-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .meta-value {
+            font-size: 1.15rem;
+            font-weight: 500;
+            color: #fff;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .tabs-list {
+            display: flex;
+            border-bottom: 1px solid var(--border-light);
+            gap: 1.5rem;
+        }
+
+        .tab-btn {
+            padding: 0.75rem 0;
+            border-bottom: 2px solid transparent;
+            color: var(--text-secondary);
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: none;
+            border-top: none;
+            border-left: none;
+            border-right: none;
+            font-family: var(--font-sans);
+            font-size: 0.9375rem;
+            outline: none;
+        }
+
+        .tab-btn:hover {
+            color: #fff;
+        }
+
+        .tab-btn.active {
+            color: var(--accent-cyan);
+            border-bottom-color: var(--accent-cyan);
+            text-shadow: 0 0 10px rgba(0, 242, 254, 0.3);
+        }
+
+        .btn {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-light);
+            padding: 0.45rem 0.9rem;
+            border-radius: 6px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 0.875rem;
+            font-family: var(--font-sans);
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            outline: none;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+        }
+
+        .btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .btn-sm {
+            padding: 0.3rem 0.6rem;
+            font-size: 0.8125rem;
+        }
+
+        .btn-accent {
+            background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+            border: none;
+            color: #05070e;
+            font-weight: 600;
+        }
+
+        .btn-accent:hover:not(:disabled) {
+            box-shadow: 0 0 15px rgba(0, 242, 254, 0.45);
+            transform: translateY(-1px);
+        }
+
+        .btn-danger {
+            border-color: rgba(239, 68, 68, 0.3);
+            color: #f87171;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.6);
+            color: #fff;
+        }
+
+        .monospace-block {
+            background: #03050a;
+            border: 1px solid var(--border-light);
+            border-radius: 8px;
+            padding: 1.25rem;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            color: var(--accent-green);
+            overflow: auto;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .code-block {
+            max-height: 500px;
+        }
+
+        .text-area-editor {
+            width: 100%;
+            height: 400px;
+            color: #fff;
+            resize: vertical;
+            outline: none;
+            background: #020306;
+        }
+
+        .text-area-editor:focus {
+            border-color: var(--accent-blue);
+            box-shadow: 0 0 10px rgba(79, 172, 254, 0.15);
+        }
+
+        .visual-primitive-container, .raw-json-container, .edit-editor-container {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .primitive-header, .raw-json-header, .edit-header, .visual-list-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+        }
+
+        .visual-list-header h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .pagination-info {
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .page-num-input {
+            width: 45px;
+            padding: 0.15rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: 4px;
+            color: #fff;
+            text-align: center;
+            font-family: var(--font-sans);
+            font-size: 0.8125rem;
+            outline: none;
+        }
+
+        .index-jump-input {
+            width: 90px;
+            padding: 0.15rem 0.4rem;
+            background: var(--bg-input);
+            border: 1px solid var(--border-light);
+            border-radius: 4px;
+            color: #fff;
+            font-family: var(--font-sans);
+            font-size: 0.8125rem;
+            outline: none;
+        }
+
+        .index-jump-container {
+            margin-left: 0.5rem;
+            font-size: 0.8125rem;
+            color: var(--text-secondary);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+        }
+
+        .edit-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 0.5rem;
+        }
+
+        .edit-left-actions {
+            display: flex;
+            gap: 0.75rem;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.875rem;
+            text-align: left;
+            background: rgba(10, 15, 30, 0.25);
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border-light);
+        }
+
+        .data-table th, .data-table td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        .data-table th {
+            background: rgba(255, 255, 255, 0.03);
+            font-weight: 600;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .data-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .table-row-clickable {
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .table-row-clickable:hover {
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .monospace-cell {
+            font-family: var(--font-mono);
+            font-size: 0.875rem;
+        }
+
+        .preview-cell {
+            color: var(--text-secondary);
+            font-family: var(--font-mono);
+            font-size: 0.8125rem;
+            max-width: 600px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .warning-panel {
+            background: rgba(245, 158, 11, 0.05);
+            border: 1px solid rgba(245, 158, 11, 0.2);
+            border-radius: 8px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .warning-title {
+            font-weight: 600;
+            color: var(--accent-amber);
+            font-size: 1rem;
+        }
+
+        .warning-panel p {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .warning-actions {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: var(--accent-cyan);
+            color: #05070e;
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            font-weight: 600;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .empty-state {
+            color: var(--text-muted);
+            font-style: italic;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .loading-overlay {
+            position: absolute;
+            inset: 0;
+            background: rgba(6, 8, 20, 0.7);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+            z-index: 99;
+            transition: opacity 0.3s ease;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 3px solid rgba(0, 242, 254, 0.1);
+            border-radius: 50%;
+            border-top-color: var(--accent-cyan);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 1rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .reload-svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-section">
+            <div class="logo-dot"></div>
+            <div class="logo-title">PyyLmao KV Explorer</div>
+            <div class="logo-subtitle">v0.3.0</div>
+        </div>
+        <div class="db-status-widget">
+            <span class="status-dot" id="status-dot"></span>
+            <span id="status-info">Connecting...</span>
+            <button class="btn-icon" onclick="downloadDatabase()" title="Download entire DB as JSON" style="margin-right: 0.25rem;">
+                <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                    <path d="M.5 9.9a.5.5 0 0 1 .5.5v2.5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2.5a.5.5 0 0 1 1 0v2.5a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-2.5a.5.5 0 0 1 .5-.5z"/>
+                    <path d="M7.646 11.854a.5.5 0 0 0 .708 0l3-3a.5.5 0 0 0-.708-.708L8.5 10.293V1.5a.5.5 0 0 0-1 0v8.793L5.354 8.146a.5.5 0 1 0-.708.708l3 3z"/>
+                </svg>
+            </button>
+            <button class="btn-icon" onclick="fetchDb()" title="Reload Database from server">
+                <svg class="reload-svg" viewBox="0 0 16 16">
+                    <path fill-rule="evenodd" d="M8 3a5 5 0 1 0 4.546 2.914.5.5 0 0 1 .908-.417A6 6 0 1 1 8 2v1z"/>
+                    <path d="M8 4.466V.534a.25.25 0 0 1 .41-.192l2.36 1.966c.12.1.12.284 0 .384L8.41 4.658A.25.25 0 0 1 8 4.466z"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <div class="app-container">
+        <div class="loading-overlay" id="loading-overlay">
+            <div class="spinner"></div>
+            <div class="loading-text" id="loading-overlay-text">Loading database...</div>
+        </div>
+
+        <div class="left-pane" id="left-pane">
+            <div class="left-pane-header">
+                <div class="pane-title">
+                    <span>Database Tree</span>
+                    <button class="btn btn-sm btn-icon" onclick="collapseAll()" title="Collapse All Nodes">Collapse All</button>
+                </div>
+                <div class="search-container">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" id="search-input" class="search-input" placeholder="Search keys or values..." oninput="handleSearch()">
+                </div>
+            </div>
+            
+            <div id="tree-container">
+            </div>
+
+            <div id="search-results-container" style="display: none;">
+            </div>
+        </div>
+
+        <div class="resizer" id="resizer"></div>
+
+        <div class="right-pane">
+            <div class="breadcrumbs-bar">
+                <div class="breadcrumbs" id="breadcrumbs">
+                    <span class="empty-state">No node selected</span>
+                </div>
+                <div class="right-pane-actions" id="pane-actions-container" style="display: none;">
+                    <button class="btn btn-sm" onclick="copyCurrentPath()">Copy Path</button>
+                </div>
+            </div>
+
+            <div class="detail-viewport" id="detail-viewport">
+                <div class="welcome-pane">
+                    <span class="welcome-icon">⚡</span>
+                    <span class="welcome-title">PyyLmao KV Explorer</span>
+                    <p>Select a node from the left tree structure to inspect and edit its contents.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">Copied!</div>
+    <div id="custom-context-menu" class="context-menu"></div>
+
+    <script>
+        const ALLOW_WRITE = {allow_write};
+        let dbData = null;
+        let currentPath = null;
+        let expandedPaths = new Set([""]);
+        let pathChildLimits = {};
+        let activeTab = "visual";
+        
+        let detailListOffset = 0;
+        const detailListLimit = 50;
+        let detailDictOffset = 0;
+        const detailDictLimit = 50;
+
+        let forceRenderRaw = false;
+        let forceRenderEdit = false;
+
+        let selectedPaths = new Set();
+        let lastClickedPath = null;
+
+        async function fetchDb() {
+            showLoading(true, "Downloading database contents...");
+            setStatus("loading", "Fetching...");
+            try {
+                const response = await fetch('/api/kv/raw');
+                if (!response.ok) {
+                    throw new Error(`Server returned status ${response.status}`);
+                }
+                const data = await response.json();
+                dbData = data.value;
+                
+                const dbSizeStr = JSON.stringify(dbData);
+                const dbSizeMb = (dbSizeStr.length / (1024 * 1024)).toFixed(2);
+                const rootKeysCount = Object.keys(dbData || {}).length;
+                
+                setStatus("online", `Loaded (${dbSizeMb} MB, ${rootKeysCount} root keys)`);
+                
+                renderTree();
+                if (currentPath !== null) {
+                    selectPath(currentPath);
+                }
+            } catch (err) {
+                console.error("Failed to load database:", err);
+                setStatus("error", "Error loading DB");
+                showError("Failed to fetch database: " + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function setStatus(state, text) {
+            const dot = document.getElementById("status-dot");
+            const info = document.getElementById("status-info");
+            if (!dot || !info) return;
+            
+            dot.className = "status-dot";
+            if (state === "loading") dot.classList.add("loading");
+            if (state === "error") dot.classList.add("error");
+            
+            info.textContent = text;
+        }
+
+        function showLoading(show, text = "Loading...") {
+            const overlay = document.getElementById("loading-overlay");
+            const textEl = document.getElementById("loading-overlay-text");
+            if (!overlay || !textEl) return;
+            if (show) {
+                textEl.textContent = text;
+                overlay.style.display = "flex";
+                overlay.style.opacity = "1";
+            } else {
+                overlay.style.opacity = "0";
+                setTimeout(() => {
+                    if (overlay.style.opacity === "0") {
+                        overlay.style.display = "none";
+                    }
+                }, 300);
+            }
+        }
+
+        function showError(msg) {
+            const viewport = document.getElementById("detail-viewport");
+            if (!viewport) return;
+            viewport.innerHTML = `
+                <div class="warning-panel" style="border-color: var(--accent-red); background: rgba(239,68,68,0.03);">
+                    <span class="warning-title" style="color: var(--accent-red);">Error</span>
+                    <p>${escapeHtml(msg)}</p>
+                    <div class="warning-actions">
+                        <button class="btn btn-accent" onclick="fetchDb()">Retry Connection</button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function getValueAtPath(data, path) {
+            if (!path) return data;
+            const parts = path.split('.').filter(Boolean);
+            let cur = data;
+            for (const p of parts) {
+                if (cur === null || cur === undefined) return undefined;
+                if (Array.isArray(cur)) {
+                    const idx = parseInt(p, 10);
+                    if (isNaN(idx)) return undefined;
+                    cur = cur[idx];
+                } else if (typeof cur === "object") {
+                    cur = cur[p];
+                } else {
+                    return undefined;
+                }
+            }
+            return cur;
+        }
+
+        function getTreeLinesHTML(isLastSiblingArray) {
+            let text = "";
+            const depth = isLastSiblingArray.length;
+            for (let i = 0; i < depth; i++) {
+                const isLast = isLastSiblingArray[i];
+                if (i === depth - 1) {
+                    text += isLast ? "└── " : "├── ";
+                } else {
+                    text += isLast ? "    " : "│   ";
+                }
+            }
+            if (text) {
+                return `<span class="tree-lines">${text}</span>`;
+            }
+            return "";
+        }
+
+        function renderTree() {
+            const container = document.getElementById("tree-container");
+            if (!container) return;
+            if (!dbData) {
+                container.innerHTML = `<div class="empty-state">No database loaded</div>`;
+                return;
+            }
+            container.innerHTML = renderNode("Root", dbData, "", 0, []);
+        }
+
+        function renderNode(key, val, path, depth, isLastSiblingArray = []) {
+            const isCollapsible = (val !== null && typeof val === 'object');
+            const type = val === null ? 'nonetype' : (Array.isArray(val) ? 'list' : typeof val);
+            const isExpanded = expandedPaths.has(path);
+            const isSelected = selectedPaths.has(path);
+            
+            let displayName = key;
+            if (path === "") displayName = "Root";
+            
+            let toggleHTML = '';
+            let sizeHTML = '';
+            let previewHTML = '';
+            
+            if (isCollapsible) {
+                const len = Array.isArray(val) ? val.length : Object.keys(val).length;
+                const brace = Array.isArray(val) ? `[${len}]` : `{${len}}`;
+                sizeHTML = `<span class="node-size">${brace}</span>`;
+                toggleHTML = `<span class="node-toggle">${isExpanded ? '−' : '+'}</span>`;
+            } else {
+                toggleHTML = `<span class="node-toggle-spacer"></span>`;
+                previewHTML = `<span class="node-preview">${escapeHtml(getPreview(val))}</span>`;
+            }
+            
+            let html = `
+                <div class="tree-node">
+                    <div class="tree-node-row ${isSelected ? 'active' : ''}" data-path="${path}" onclick="selectPath(event, '${path}')" ondblclick="togglePath(event, '${path}')">
+                        ${getTreeLinesHTML(isLastSiblingArray)}
+                        <span onclick="${isCollapsible ? `togglePath(event, '${path}')` : 'event.stopPropagation()'}" class="toggle-click-target">${toggleHTML}</span>
+                        <span class="node-type-badge type-${type}">${type}</span>
+                        <span class="node-key">${escapeHtml(displayName)}</span>
+                        ${sizeHTML}
+                        ${previewHTML}
+                    </div>
+                </div>
+            `;
+            
+            if (isCollapsible && isExpanded) {
+                const limit = pathChildLimits[path] || 100;
+                let children = [];
+                if (Array.isArray(val)) {
+                    for (let i = 0; i < val.length; i++) {
+                        children.push({ key: `[${i}]`, val: val[i], subPath: path ? `${path}.${i}` : `${i}` });
+                    }
+                } else {
+                    const sortedKeys = Object.keys(val).sort();
+                    for (const k of sortedKeys) {
+                        children.push({ key: k, val: val[k], subPath: path ? `${path}.${k}` : k });
+                    }
+                }
+                
+                const totalChildren = children.length;
+                const renderedChildren = children.slice(0, limit);
+                
+                renderedChildren.forEach((child, index) => {
+                    const isLast = (index === totalChildren - 1);
+                    const childLastSiblingArray = [...isLastSiblingArray, isLast];
+                    html += renderNode(child.key, child.val, child.subPath, depth + 1, childLastSiblingArray);
+                });
+                
+                if (totalChildren > limit) {
+                    const remaining = totalChildren - limit;
+                    const childLastSiblingArray = [...isLastSiblingArray, true];
+                    html += `
+                        <div class="tree-node load-more-row" onclick="loadMoreChildren(event, '${path}')">
+                            ${getTreeLinesHTML(childLastSiblingArray)}
+                            <span class="load-more-btn">Load more (${remaining} remaining)</span>
+                        </div>
+                    `;
+                }
+            }
+            
+            return html;
+        }
+
+        function togglePath(event, path) {
+            event.stopPropagation();
+            if (expandedPaths.has(path)) {
+                expandedPaths.delete(path);
+            } else {
+                expandedPaths.add(path);
+            }
+            renderTree();
+        }
+
+        function loadMoreChildren(event, path) {
+            event.stopPropagation();
+            const currentLimit = pathChildLimits[path] || 100;
+            pathChildLimits[path] = currentLimit + 100;
+            renderTree();
+        }
+
+        function collapseAll() {
+            expandedPaths.clear();
+            expandedPaths.add("");
+            pathChildLimits = {};
+            renderTree();
+            if (currentPath !== null) {
+                const parts = currentPath.split('.');
+                let accum = "";
+                for (let i = 0; i < parts.length - 1; i++) {
+                    accum = accum ? `${accum}.${parts[i]}` : parts[i];
+                    expandedPaths.add(accum);
+                }
+                renderTree();
+                setTimeout(() => {
+                    const row = document.querySelector(`.tree-node-row[data-path="${currentPath}"]`);
+                    if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
+                }, 100);
+            }
+        }
+
+        function selectPath(event, path) {
+            let actualEvent = null;
+            let actualPath = "";
+            
+            if (path === undefined) {
+                actualPath = event;
+            } else {
+                actualEvent = event;
+                actualPath = path;
+            }
+
+            const isShift = actualEvent && actualEvent.shiftKey;
+            const isCtrl = actualEvent && (actualEvent.ctrlKey || actualEvent.metaKey);
+            
+            if (isShift && lastClickedPath !== null) {
+                const rows = Array.from(document.querySelectorAll('.tree-node-row'));
+                const paths = rows.map(r => r.getAttribute('data-path'));
+                const idx1 = paths.indexOf(lastClickedPath);
+                const idx2 = paths.indexOf(actualPath);
+                
+                if (idx1 !== -1 && idx2 !== -1) {
+                    const start = Math.min(idx1, idx2);
+                    const end = Math.max(idx1, idx2);
+                    for (let i = start; i <= end; i++) {
+                        if (paths[i]) selectedPaths.add(paths[i]);
+                    }
+                }
+            } else if (isCtrl) {
+                if (selectedPaths.has(actualPath)) {
+                    selectedPaths.delete(actualPath);
+                } else {
+                    selectedPaths.add(actualPath);
+                }
+                lastClickedPath = actualPath;
+            } else {
+                selectedPaths.clear();
+                selectedPaths.add(actualPath);
+                lastClickedPath = actualPath;
+            }
+
+            currentPath = actualPath;
+            
+            detailListOffset = 0;
+            detailDictOffset = 0;
+            forceRenderRaw = false;
+            forceRenderEdit = false;
+
+            document.querySelectorAll('.tree-node-row').forEach(row => {
+                const p = row.getAttribute('data-path');
+                if (selectedPaths.has(p)) {
+                    row.classList.add('active');
+                } else {
+                    row.classList.remove('active');
+                }
+            });
+
+            renderBreadcrumbs();
+            renderDetailPane();
+        }
+
+        function renderBreadcrumbs() {
+            const container = document.getElementById("breadcrumbs");
+            const actionsContainer = document.getElementById("pane-actions-container");
+            if (!container || !actionsContainer) return;
+            
+            if (currentPath === null) {
+                container.innerHTML = `<span class="empty-state">No node selected</span>`;
+                actionsContainer.style.display = "none";
+                return;
+            }
+
+            actionsContainer.style.display = "flex";
+            container.innerHTML = "";
+
+            const rootSpan = document.createElement("span");
+            rootSpan.className = "breadcrumb-item" + (currentPath === "" ? " active" : "");
+            rootSpan.textContent = "Root";
+            if (currentPath !== "") {
+                rootSpan.onclick = () => selectPath("");
+            }
+            container.appendChild(rootSpan);
+
+            if (currentPath !== "") {
+                const parts = currentPath.split('.');
+                let accum = "";
+                parts.forEach((p, idx) => {
+                    const sep = document.createElement("span");
+                    sep.className = "breadcrumb-separator";
+                    sep.textContent = "▸";
+                    container.appendChild(sep);
+
+                    accum = accum ? `${accum}.${p}` : p;
+                    const isActive = (idx === parts.length - 1);
+                    const bItem = document.createElement("span");
+                    bItem.className = "breadcrumb-item" + (isActive ? " active" : "");
+                    bItem.textContent = p;
+                    if (!isActive) {
+                        const targetPath = accum;
+                        bItem.onclick = () => selectPath(targetPath);
+                    }
+                    container.appendChild(bItem);
+                });
+            }
+        }
+
+        function renderDetailPane() {
+            const viewport = document.getElementById("detail-viewport");
+            if (!viewport) return;
+            
+            if (currentPath === null) {
+                viewport.innerHTML = `
+                    <div class="welcome-pane">
+                        <span class="welcome-icon">⚡</span>
+                        <span class="welcome-title">PyyLmao KV Explorer</span>
+                        <p>Select a node from the left tree structure to inspect and edit its contents.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const val = getValueAtPath(dbData, currentPath);
+            if (val === undefined) {
+                viewport.innerHTML = `
+                    <div class="warning-panel" style="border-color: var(--accent-red); background: rgba(239,68,68,0.03);">
+                        <span class="warning-title" style="color: var(--accent-red);">Key Not Found</span>
+                        <p>The path <code>${escapeHtml(currentPath)}</code> does not exist in the database.</p>
+                        <div class="warning-actions">
+                            <button class="btn" onclick="selectPath('')">Go to Root</button>
+                        </div>
+                    </div>
+                `;
+                return;
+            }
+
+            const valType = val === null ? 'nonetype' : (Array.isArray(val) ? 'list' : typeof val);
+            let sizeText = "-";
+            if (valType === 'list') sizeText = `${val.length} items`;
+            else if (valType === 'dict') sizeText = `${Object.keys(val).length} keys`;
+            else if (typeof val === 'string') sizeText = `${val.length} chars`;
+
+            viewport.innerHTML = `
+                <div class="glass-panel node-meta-grid">
+                    <div class="meta-card">
+                        <span class="meta-label">Selected Path</span>
+                        <span class="meta-value" style="font-family: var(--font-mono); font-size: 0.95rem;">${escapeHtml(currentPath || "Root")}</span>
+                    </div>
+                    <div class="meta-card" style="max-width: 150px;">
+                        <span class="meta-label">Value Type</span>
+                        <span class="meta-value"><span class="node-type-badge type-${valType}">${valType}</span></span>
+                    </div>
+                    <div class="meta-card" style="max-width: 150px;">
+                        <span class="meta-label">Elements/Size</span>
+                        <span class="meta-value" style="font-family: var(--font-mono); font-size: 0.95rem;">${sizeText}</span>
+                    </div>
+                </div>
+
+                <div class="tabs-list">
+                    <button class="tab-btn ${activeTab === 'visual' ? 'active' : ''}" id="tab-visual" onclick="switchTab('visual')">Visual View</button>
+                    <button class="tab-btn ${activeTab === 'raw' ? 'active' : ''}" id="tab-raw" onclick="switchTab('raw')">Raw JSON</button>
+                    <button class="tab-btn ${activeTab === 'edit' ? 'active' : ''}" id="tab-edit" onclick="switchTab('edit')">Edit Node</button>
+                </div>
+
+                <div id="tab-content-viewport">
+                </div>
+            `;
+
+            renderTabContent();
+        }
+
+        function switchTab(tab) {
+            activeTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            const clickedBtn = document.getElementById(`tab-${tab}`);
+            if (clickedBtn) clickedBtn.classList.add('active');
+            renderTabContent();
+        }
+
+        function renderTabContent() {
+            const container = document.getElementById('tab-content-viewport');
+            if (!container) return;
+            container.innerHTML = "";
+            
+            const val = getValueAtPath(dbData, currentPath);
+            
+            if (activeTab === "visual") {
+                if (val === null || val === undefined) {
+                    container.innerHTML = `<div class="empty-state">No data available</div>`;
+                } else if (typeof val === "object") {
+                    if (Array.isArray(val)) {
+                        container.innerHTML = renderVisualList(val);
+                    } else {
+                        container.innerHTML = renderVisualDict(val);
+                    }
+                } else {
+                    container.innerHTML = `
+                        <div class="visual-primitive-container">
+                            <div class="primitive-header">
+                                <span class="meta-label">Primitive Value</span>
+                                <button class="btn btn-sm" onclick="copyCurrentValue()">Copy Value</button>
+                            </div>
+                            <pre class="monospace-block">${escapeHtml(String(val))}</pre>
+                        </div>
+                    `;
+                }
+            } else if (activeTab === "raw") {
+                renderRawJsonTab(container, val);
+            } else if (activeTab === "edit") {
+                renderEditNodeTab(container, val);
+            }
+        }
+
+        function renderVisualList(val) {
+            const total = val.length;
+            if (total === 0) {
+                return `<div class="empty-state">Empty list ([])</div>`;
+            }
+            
+            const items = val.slice(detailListOffset, detailListOffset + detailListLimit);
+            const totalPages = Math.ceil(total / detailListLimit);
+            const currentPage = Math.floor(detailListOffset / detailListLimit) + 1;
+            
+            let html = `
+                <div class="visual-list-header">
+                    <span class="meta-label">List items</span>
+                    <div class="pagination-controls">
+                        <button class="btn btn-sm" onclick="goToFirstDetailPage()" ${detailListOffset === 0 ? 'disabled' : ''}>« First</button>
+                        <button class="btn btn-sm" onclick="prevDetailListPage()" ${detailListOffset === 0 ? 'disabled' : ''}>‹ Prev</button>
+                        
+                        <span class="pagination-info">
+                            Page <input type="number" class="page-num-input" value="${currentPage}" min="1" max="${totalPages}" onchange="jumpToDetailListPage(this.value, ${totalPages})"> of ${totalPages}
+                        </span>
+                        
+                        <button class="btn btn-sm" onclick="nextDetailListPage(${total})" ${detailListOffset + detailListLimit >= total ? 'disabled' : ''}>Next ›</button>
+                        <button class="btn btn-sm" onclick="goToLastDetailPage(${total})" ${detailListOffset + detailListLimit >= total ? 'disabled' : ''}>Last »</button>
+                        
+                        <span class="index-jump-container">
+                            Jump to Index: <input type="number" class="index-jump-input" placeholder="e.g. 5000" onchange="jumpToDetailListIndex(this.value, ${total})">
+                        </span>
+                    </div>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 100px;">Index</th>
+                            <th style="width: 100px;">Type</th>
+                            <th style="width: 120px;">Length/Size</th>
+                            <th>Value Preview (Double-click row to navigate)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            items.forEach((item, index) => {
+                const actualIndex = detailListOffset + index;
+                const itemType = item === null ? 'nonetype' : (Array.isArray(item) ? 'list' : typeof item);
+                
+                let itemSize = "-";
+                if (itemType === 'list') itemSize = `${item.length} items`;
+                else if (itemType === 'dict') itemSize = `${Object.keys(item).length} keys`;
+                else if (typeof item === 'string') itemSize = `${item.length} chars`;
+                
+                const itemPreview = getPreview(item);
+                const childPath = currentPath ? `${currentPath}.${actualIndex}` : `${actualIndex}`;
+                
+                html += `
+                    <tr class="table-row-clickable" data-path="${childPath}" ondblclick="jumpToChildPath('${childPath}')">
+                        <td class="monospace-cell">[${actualIndex}]</td>
+                        <td><span class="node-type-badge type-${itemType}">${itemType}</span></td>
+                        <td class="monospace-cell">${itemSize}</td>
+                        <td class="preview-cell">${escapeHtml(itemPreview)}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                    </tbody>
+                </table>
+            `;
+            
+            return html;
+        }
+
+        function prevDetailListPage() {
+            if (detailListOffset - detailListLimit >= 0) {
+                detailListOffset -= detailListLimit;
+                renderTabContent();
+            }
+        }
+
+        function nextDetailListPage(total) {
+            if (detailListOffset + detailListLimit < total) {
+                detailListOffset += detailListLimit;
+                renderTabContent();
+            }
+        }
+
+        function goToFirstDetailPage() {
+            detailListOffset = 0;
+            renderTabContent();
+        }
+
+        function goToLastDetailPage(total) {
+            const pages = Math.ceil(total / detailListLimit);
+            detailListOffset = (pages - 1) * detailListLimit;
+            renderTabContent();
+        }
+
+        function jumpToDetailListPage(pageStr, totalPages) {
+            let page = parseInt(pageStr, 10);
+            if (isNaN(page) || page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
+            
+            detailListOffset = (page - 1) * detailListLimit;
+            renderTabContent();
+        }
+
+        function jumpToDetailListIndex(indexStr, total) {
+            let idx = parseInt(indexStr, 10);
+            if (isNaN(idx) || idx < 0) idx = 0;
+            if (idx >= total) idx = total - 1;
+            
+            detailListOffset = Math.floor(idx / detailListLimit) * detailListLimit;
+            renderTabContent();
+            
+            setTimeout(() => {
+                const rows = document.querySelectorAll('.data-table tbody tr');
+                rows.forEach(row => {
+                    const indexCell = row.querySelector('.monospace-cell');
+                    if (indexCell && indexCell.textContent === `[${idx}]`) {
+                        row.style.background = 'rgba(0, 242, 254, 0.15)';
+                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        setTimeout(() => {
+                            row.style.background = '';
+                        }, 2000);
+                    }
+                });
+            }, 150);
+        }
+
+        function renderVisualDict(val) {
+            const keys = Object.keys(val).sort();
+            const total = keys.length;
+            if (total === 0) {
+                return `<div class="empty-state">Empty dictionary ({})</div>`;
+            }
+            
+            const pageKeys = keys.slice(detailDictOffset, detailDictOffset + detailDictLimit);
+            const totalPages = Math.ceil(total / detailDictLimit);
+            const currentPage = Math.floor(detailDictOffset / detailDictLimit) + 1;
+            
+            let html = `
+                <div class="visual-list-header">
+                    <span class="meta-label">Dictionary Keys</span>
+                    <div class="pagination-controls">
+                        <button class="btn btn-sm" onclick="goToFirstDetailDictPage()" ${detailDictOffset === 0 ? 'disabled' : ''}>« First</button>
+                        <button class="btn btn-sm" onclick="prevDetailDictPage()" ${detailDictOffset === 0 ? 'disabled' : ''}>‹ Prev</button>
+                        
+                        <span class="pagination-info">
+                            Page <input type="number" class="page-num-input" value="${currentPage}" min="1" max="${totalPages}" onchange="jumpToDetailDictPage(this.value, ${totalPages})"> of ${totalPages}
+                        </span>
+                        
+                        <button class="btn btn-sm" onclick="nextDetailDictPage(${total})" ${detailDictOffset + detailDictLimit >= total ? 'disabled' : ''}>Next ›</button>
+                        <button class="btn btn-sm" onclick="goToLastDetailDictPage(${total})" ${detailDictOffset + detailDictLimit >= total ? 'disabled' : ''}>Last »</button>
+                        
+                        <span class="index-jump-container">
+                            Jump to Key: <input type="text" class="index-jump-input" placeholder="key name" onchange="jumpToDetailDictKey(this.value, getValueAtPath(dbData, currentPath))">
+                        </span>
+                    </div>
+                </div>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Key Name</th>
+                            <th style="width: 100px;">Type</th>
+                            <th style="width: 120px;">Length/Size</th>
+                            <th>Value Preview (Double-click row to navigate)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+            
+            pageKeys.forEach(key => {
+                const item = val[key];
+                const itemType = item === null ? 'nonetype' : (Array.isArray(item) ? 'list' : typeof item);
+                
+                let itemSize = "-";
+                if (itemType === 'list') itemSize = `${item.length} items`;
+                else if (itemType === 'dict') itemSize = `${Object.keys(item).length} keys`;
+                else if (typeof item === 'string') itemSize = `${item.length} chars`;
+                
+                const itemPreview = getPreview(item);
+                const childPath = currentPath ? `${currentPath}.${key}` : `${key}`;
+                
+                html += `
+                    <tr class="table-row-clickable" data-path="${childPath}" ondblclick="jumpToChildPath('${childPath}')">
+                        <td class="monospace-cell">${escapeHtml(key)}</td>
+                        <td><span class="node-type-badge type-${itemType}">${itemType}</span></td>
+                        <td class="monospace-cell">${itemSize}</td>
+                        <td class="preview-cell">${escapeHtml(itemPreview)}</td>
+                    </tr>
+                `;
+            });
+            
+            html += `
+                    </tbody>
+                </table>
+            `;
+            
+            return html;
+        }
+
+        function prevDetailDictPage() {
+            if (detailDictOffset - detailDictLimit >= 0) {
+                detailDictOffset -= detailDictLimit;
+                renderTabContent();
+            }
+        }
+
+        function nextDetailDictPage(total) {
+            if (detailDictOffset + detailDictLimit < total) {
+                detailDictOffset += detailDictLimit;
+                renderTabContent();
+            }
+        }
+
+        function goToFirstDetailDictPage() {
+            detailDictOffset = 0;
+            renderTabContent();
+        }
+
+        function goToLastDetailDictPage(total) {
+            const pages = Math.ceil(total / detailDictLimit);
+            detailDictOffset = (pages - 1) * detailDictLimit;
+            renderTabContent();
+        }
+
+        function jumpToDetailDictPage(pageStr, totalPages) {
+            let page = parseInt(pageStr, 10);
+            if (isNaN(page) || page < 1) page = 1;
+            if (page > totalPages) page = totalPages;
+            
+            detailDictOffset = (page - 1) * detailDictLimit;
+            renderTabContent();
+        }
+
+        function jumpToDetailDictKey(keyStr, dictVal) {
+            const keys = Object.keys(dictVal).sort();
+            const query = keyStr.toLowerCase().trim();
+            if (!query) return;
+            
+            let idx = keys.findIndex(k => k.toLowerCase().includes(query));
+            if (idx === -1) {
+                alert("Key not found");
+                return;
+            }
+            
+            detailDictOffset = Math.floor(idx / detailDictLimit) * detailDictLimit;
+            renderTabContent();
+            
+            const targetKey = keys[idx];
+            
+            setTimeout(() => {
+                const rows = document.querySelectorAll('.data-table tbody tr');
+                rows.forEach(row => {
+                    const keyCell = row.querySelector('.monospace-cell');
+                    if (keyCell && keyCell.textContent === targetKey) {
+                        row.style.background = 'rgba(0, 242, 254, 0.15)';
+                        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        setTimeout(() => {
+                            row.style.background = '';
+                        }, 2000);
+                    }
+                });
+            }, 150);
+        }
+
+        function jumpToChildPath(path) {
+            expandedPaths.add(currentPath);
+            renderTree();
+            selectPath(path);
+            
+            setTimeout(() => {
+                const row = document.querySelector(`.tree-node-row[data-path="${path}"]`);
+                if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
+            }, 100);
+        }
+
+        function renderRawJsonTab(container, val) {
+            const jsonStr = JSON.stringify(val, null, 2);
+            
+            if (jsonStr.length > 150000 && !forceRenderRaw) {
+                container.innerHTML = `
+                    <div class="warning-panel">
+                        <span class="warning-title">⚠️ Large JSON Payload</span>
+                        <p>This sub-tree contains a very large amount of data (${Math.round(jsonStr.length / 1024)} KB).</p>
+                        <p>Rendering it directly in the browser may cause performance lag or crash the tab.</p>
+                        <div class="warning-actions">
+                            <button class="btn btn-accent" onclick="renderRawJsonAnyway()">Render Anyway</button>
+                            <button class="btn" onclick="downloadRawJsonFile()">Download JSON File</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="raw-json-container">
+                        <div class="raw-json-header">
+                            <span class="meta-label">Raw JSON Object</span>
+                            <div class="raw-actions">
+                                <button class="btn btn-sm" onclick="downloadRawJsonFile()">Download</button>
+                                <button class="btn btn-sm" onclick="copyCurrentValueJson()">Copy to Clipboard</button>
+                            </div>
+                        </div>
+                        <pre class="monospace-block code-block">${escapeHtml(jsonStr)}</pre>
+                    </div>
+                `;
+            }
+        }
+
+        function renderRawJsonAnyway() {
+            forceRenderRaw = true;
+            renderTabContent();
+        }
+
+        function renderEditNodeTab(container, val) {
+            if (!ALLOW_WRITE) {
+                container.innerHTML = `
+                    <div class="warning-panel" style="border-color: rgba(245, 158, 11, 0.2); background: rgba(245, 158, 11, 0.02);">
+                        <span class="warning-title">⚠️ Read-Only Mode</span>
+                        <p>Write operations are disabled in this bot configuration.</p>
+                        <p>To enable editing, run the bot container with the environment variable <code>KVSTORE_WEB_WRITE=1</code>.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            if (currentPath === "") {
+                container.innerHTML = `
+                    <div class="warning-panel">
+                        <span class="warning-title">⚠️ Cannot Edit Root Node</span>
+                        <p>Modifying or deleting the root dictionary node directly is not permitted. Please navigate to a child key to edit or delete it.</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const jsonStr = JSON.stringify(val, null, 2);
+            
+            if (jsonStr.length > 150000 && !forceRenderEdit) {
+                container.innerHTML = `
+                    <div class="warning-panel">
+                        <span class="warning-title">⚠️ Large Payload for Editing</span>
+                        <p>This node is very large (${Math.round(jsonStr.length / 1024)} KB).</p>
+                        <p>Editing this in the browser text area can cause significant input lag.</p>
+                        <div class="warning-actions">
+                            <button class="btn btn-accent" onclick="renderEditAnyway()">Edit in Browser Anyway</button>
+                            <button class="btn" onclick="downloadRawJsonFile()">Download Backup File</button>
+                        </div>
+                    </div>
+                `;
+            } else {
+                container.innerHTML = `
+                    <div class="edit-editor-container">
+                        <div class="edit-header">
+                            <span class="meta-label">Edit JSON Value</span>
+                        </div>
+                        <p style="color:var(--text-secondary); font-size:0.875rem; line-height:1.4;">
+                            Modify the JSON value below. Supported formats: Objects, Arrays, Strings, Numbers, Booleans (true/false), and Null.
+                        </p>
+                        <textarea id="edit-textarea" class="monospace-block text-area-editor">${escapeHtml(jsonStr)}</textarea>
+                        <div class="edit-actions">
+                            <div class="edit-left-actions">
+                                <button class="btn btn-accent" onclick="saveNodeChanges()">Save Changes</button>
+                                <button class="btn" onclick="resetEditTab()">Reset</button>
+                            </div>
+                            <button class="btn btn-danger" onclick="deleteCurrentNode()">Delete Key</button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        function renderEditAnyway() {
+            forceRenderEdit = true;
+            renderTabContent();
+        }
+
+        function resetEditTab() {
+            forceRenderEdit = false;
+            renderTabContent();
+        }
+
+        async function saveNodeChanges() {
+            const textarea = document.getElementById("edit-textarea");
+            if (!textarea) return;
+            const text = textarea.value.trim();
+            
+            let parsedVal;
+            try {
+                parsedVal = JSON.parse(text);
+            } catch (e) {
+                alert("Invalid JSON format: " + e.message);
+                return;
+            }
+            
+            const btn = document.querySelector(".edit-left-actions button.btn-accent");
+            const oldText = btn.textContent;
+            btn.textContent = "Saving...";
+            btn.disabled = true;
+
+            try {
+                const response = await fetch(`/api/kv?path=${encodeURIComponent(currentPath)}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(parsedVal)
+                });
+                
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.detail || `Error ${response.status}`);
+                }
+                
+                showToast("Changes saved successfully!");
+                await fetchDb();
+            } catch (err) {
+                console.error("Failed to save changes:", err);
+                alert("Failed to save changes: " + err.message);
+                btn.textContent = oldText;
+                btn.disabled = false;
+            }
+        }
+
+        async function deleteCurrentNode() {
+            if (!currentPath) return;
+            if (!confirm(`Are you sure you want to delete the key "${currentPath}"? This action cannot be undone.`)) {
+                return;
+            }
+
+            showLoading(true, "Deleting node...");
+            try {
+                const response = await fetch(`/api/kv?path=${encodeURIComponent(currentPath)}`, {
+                    method: "DELETE"
+                });
+
+                if (!response.ok) {
+                    const errData = await response.json();
+                    throw new Error(errData.detail || `Error ${response.status}`);
+                }
+
+                showToast("Node deleted successfully!");
+                
+                const parts = currentPath.split('.');
+                parts.pop();
+                currentPath = parts.join('.');
+                
+                await fetchDb();
+            } catch (err) {
+                console.error("Failed to delete node:", err);
+                alert("Failed to delete node: " + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function handleSearch() {
+            const query = document.getElementById("search-input").value.trim();
+            const treeContainer = document.getElementById("tree-container");
+            const resultsContainer = document.getElementById("search-results-container");
+
+            if (!query) {
+                treeContainer.style.display = "block";
+                resultsContainer.style.display = "none";
+                return;
+            }
+
+            treeContainer.style.display = "none";
+            resultsContainer.style.display = "block";
+            resultsContainer.innerHTML = `<div class="empty-state">Searching...</div>`;
+
+            const matches = searchTree(dbData, query);
+            
+            if (matches.length === 0) {
+                resultsContainer.innerHTML = `<div class="empty-state">No matching keys or values found</div>`;
+                return;
+            }
+
+            let html = `<div style="font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.5rem;">Found ${matches.length} matches:</div>`;
+            matches.forEach(m => {
+                const displayPath = highlightText(m.path, query);
+                const displayPreview = highlightText(m.preview, query);
+                const typeText = m.type === "key" ? "Key Match" : "Value Match";
+                const typeClass = m.type === "key" ? "type-dict" : "type-str";
+                
+                html += `
+                    <div class="search-result-item" onclick="jumpToSearchResult('${m.path}')">
+                        <div class="result-path">${displayPath}</div>
+                        <div class="result-meta">
+                            <span class="node-type-badge ${typeClass}">${typeText}</span>
+                            <span class="result-preview">${displayPreview}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            resultsContainer.innerHTML = html;
+        }
+
+        function searchTree(data, query) {
+            const results = [];
+            const maxResults = 150;
+            const lowerQuery = query.toLowerCase();
+
+            function recurse(val, currentPath) {
+                if (results.length >= maxResults) return;
+                if (val === null || val === undefined) return;
+
+                if (Array.isArray(val)) {
+                    for (let i = 0; i < val.length; i++) {
+                        const nextPath = currentPath ? `${currentPath}.${i}` : `${i}`;
+                        recurse(val[i], nextPath);
+                    }
+                } else if (typeof val === "object") {
+                    const keys = Object.keys(val);
+                    for (const k of keys) {
+                        const nextPath = currentPath ? `${currentPath}.${k}` : k;
+                        if (k.toLowerCase().includes(lowerQuery)) {
+                            results.push({ path: nextPath, type: "key", preview: getPreview(val[k]) });
+                        }
+                        recurse(val[k], nextPath);
+                    }
+                } else {
+                    const valStr = String(val);
+                    if (valStr.toLowerCase().includes(lowerQuery)) {
+                        results.push({ path: currentPath, type: "value", preview: valStr });
+                    }
+                }
+            }
+
+            recurse(data, "");
+            return results;
+        }
+
+        function jumpToSearchResult(path) {
+            const parts = path.split('.');
+            let accum = "";
+            for (let i = 0; i < parts.length - 1; i++) {
+                accum = accum ? `${accum}.${parts[i]}` : parts[i];
+                expandedPaths.add(accum);
+            }
+
+            document.getElementById("search-input").value = "";
+            document.getElementById("tree-container").style.display = "block";
+            document.getElementById("search-results-container").style.display = "none";
+
+            renderTree();
+            selectPath(path);
+
+            setTimeout(() => {
+                const row = document.querySelector(`.tree-node-row[data-path="${path}"]`);
+                if (row) {
+                    row.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+            }, 150);
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById("toast");
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.add("show");
+            setTimeout(() => {
+                toast.classList.remove("show");
+            }, 2000);
+        }
+
+        function copyCurrentPath() {
+            if (currentPath === null) return;
+            navigator.clipboard.writeText(currentPath);
+            showToast("Path copied!");
+        }
+
+        function copyCurrentValue() {
+            if (currentPath === null) return;
+            const val = getValueAtPath(dbData, currentPath);
+            navigator.clipboard.writeText(String(val));
+            showToast("Value copied!");
+        }
+
+        function copyCurrentValueJson() {
+            if (currentPath === null) return;
+            const val = getValueAtPath(dbData, currentPath);
+            navigator.clipboard.writeText(JSON.stringify(val, null, 2));
+            showToast("Raw JSON copied!");
+        }
+
+        function downloadRawJsonFile() {
+            if (currentPath === null) return;
+            const val = getValueAtPath(dbData, currentPath);
+            const jsonStr = JSON.stringify(val, null, 2);
+            const blob = new Blob([jsonStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            const filename = (currentPath || "root").replace(/\./g, "_") + ".json";
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function getPreview(val) {
+            if (val === null) return 'null';
+            if (val === undefined) return 'undefined';
+            if (typeof val === 'boolean') return val ? 'true' : 'false';
+            if (typeof val === 'number') return String(val);
+            if (typeof val === 'string') {
+                if (val.length > 50) {
+                    return `"${val.substring(0, 47)}..."`;
+                }
+                return `"${val}"`;
+            }
+            if (Array.isArray(val)) {
+                const items = val.slice(0, 3).map(item => getPreview(item));
+                const suffix = val.length > 3 ? ", ..." : "";
+                return `[${items.join(", ")}${suffix}] (${val.length} items)`;
+            }
+            if (typeof val === 'object') {
+                const keys = Object.keys(val);
+                if (keys.length === 0) return '{}';
+                
+                const previewPairs = [];
+                for (let i = 0; i < Math.min(keys.length, 5); i++) {
+                    const k = keys[i];
+                    const v = val[k];
+                    
+                    let vStr = "";
+                    if (v === null) vStr = 'null';
+                    else if (typeof v === 'object') vStr = Array.isArray(v) ? '[...]' : '{...}';
+                    else if (typeof v === 'string') {
+                        vStr = v.length > 25 ? `"${v.substring(0, 22)}..."` : `"${v}"`;
+                    } else {
+                        vStr = String(v);
+                    }
+                    previewPairs.push(`${k}: ${vStr}`);
+                }
+                const suffix = keys.length > 5 ? ", ..." : "";
+                return `{${previewPairs.join(", ")}${suffix}}`;
+            }
+            return String(val);
+        }
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function highlightText(text, query) {
+            if (!query) return escapeHtml(text);
+            const escapedText = escapeHtml(text);
+            const escapedQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(`(${escapedQuery})`, 'gi');
+            return escapedText.replace(regex, '<mark class="highlight">$1</mark>');
+        }
+
+        let clipboard = null;
+        let activeContextMenuPath = null;
+
+        async function savePath(path, value) {
+            const response = await fetch(`/api/kv?path=${encodeURIComponent(path)}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(value)
+            });
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.detail || `Error ${response.status}`);
+            }
+        }
+
+        async function deletePath(path) {
+            const response = await fetch(`/api/kv?path=${encodeURIComponent(path)}`, {
+                method: "DELETE"
+            });
+            if (!response.ok) {
+                const errData = await response.json();
+                throw new Error(errData.detail || `Error ${response.status}`);
+            }
+        }
+
+        function showContextMenu(e, path) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            activeContextMenuPath = path;
+            const menu = document.getElementById("custom-context-menu");
+            if (!menu) return;
+
+            const val = getValueAtPath(dbData, path);
+            const isCollapsible = (val !== null && typeof val === 'object');
+            const isList = Array.isArray(val);
+            const isDict = isCollapsible && !isList;
+            const isRoot = (path === "");
+
+            let html = "";
+
+            if (!isRoot) {
+                html += `<div class="context-menu-item" onclick="handleMenuCopy(false)"><span class="menu-icon">📋</span> Copy</div>`;
+                html += `<div class="context-menu-item" onclick="handleMenuCopy(true)"><span class="menu-icon">✨</span> Copy (Pretty)</div>`;
+                html += `<div class="context-menu-item" onclick="handleMenuCut()"><span class="menu-icon">✂️</span> Cut</div>`;
+                html += `<div class="context-menu-item" onclick="handleMenuRename()"><span class="menu-icon">📝</span> Rename</div>`;
+                html += `<div class="context-menu-divider"></div>`;
+            } else {
+                html += `<div class="context-menu-item" onclick="collapseAll()"><span class="menu-icon">🗂️</span> Collapse All</div>`;
+                html += `<div class="context-menu-divider"></div>`;
+            }
+
+            if (ALLOW_WRITE) {
+                if (!isRoot) {
+                    html += `<div class="context-menu-item" onclick="handleMenuPasteAction('paste')"><span class="menu-icon">📥</span> Paste</div>`;
+                }
+                if (isCollapsible) {
+                    html += `<div class="context-menu-item" onclick="handleMenuPasteAction('paste_into')"><span class="menu-icon">📥</span> Paste Into</div>`;
+                }
+                html += `<div class="context-menu-divider"></div>`;
+            }
+
+            if (isDict) {
+                html += `<div class="context-menu-item" onclick="handleMenuAddChildKey()"><span class="menu-icon">➕</span> Add Key</div>`;
+            } else if (isList) {
+                html += `<div class="context-menu-item" onclick="handleMenuAddListItem()"><span class="menu-icon">➕</span> Add Item</div>`;
+            }
+
+            if (!isRoot) {
+                html += `<div class="context-menu-divider"></div>`;
+                if (selectedPaths.size > 1 && selectedPaths.has(activeContextMenuPath)) {
+                    html += `<div class="context-menu-item" style="color: var(--accent-red);" onclick="deleteSelectedPaths()"><span class="menu-icon">🗑️</span> Delete Selected (${selectedPaths.size} keys)</div>`;
+                } else {
+                    html += `<div class="context-menu-item" style="color: var(--accent-red);" onclick="handleMenuDelete()"><span class="menu-icon">🗑️</span> Delete</div>`;
+                }
+            }
+
+            menu.innerHTML = html;
+            menu.style.display = "flex";
+            
+            const menuWidth = 180;
+            const menuHeight = 280;
+            let x = e.clientX;
+            let y = e.clientY + window.scrollY;
+
+            if (x + menuWidth > window.innerWidth) {
+                x = window.innerWidth - menuWidth - 10;
+            }
+            if (e.clientY + menuHeight > window.innerHeight) {
+                y = y - menuHeight;
+                if (y < 0) y = 10;
+            }
+
+            menu.style.left = `${x}px`;
+            menu.style.top = `${y}px`;
+        }
+
+        // Hide context menu on click or escape key
+        window.addEventListener("click", () => {
+            const menu = document.getElementById("custom-context-menu");
+            if (menu) menu.style.display = "none";
+        });
+        window.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                const menu = document.getElementById("custom-context-menu");
+                if (menu) menu.style.display = "none";
+            }
+            if (e.key === "Delete") {
+                const activeEl = document.activeElement;
+                if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA")) {
+                    return;
+                }
+                deleteSelectedPaths();
+            }
+        });
+        window.addEventListener("contextmenu", (e) => {
+            const menu = document.getElementById("custom-context-menu");
+            if (menu && !e.target.closest('.left-pane') && !e.target.closest('#detail-viewport')) {
+                menu.style.display = "none";
+            }
+        });
+
+        // Global Event Delegation for Right-Click Context Menu
+        document.addEventListener("contextmenu", (e) => {
+            const treeRow = e.target.closest('.tree-node-row');
+            if (treeRow) {
+                const path = treeRow.getAttribute("data-path");
+                if (path !== null) {
+                    if (!selectedPaths.has(path)) {
+                        selectPath(e, path);
+                    }
+                    showContextMenu(e, path);
+                    return;
+                }
+            }
+
+            const tableRow = e.target.closest('.table-row-clickable');
+            if (tableRow) {
+                const path = tableRow.getAttribute("data-path");
+                if (path !== null) {
+                    showContextMenu(e, path);
+                    return;
+                }
+            }
+
+            // Check if right-clicked inside the tree-container or left-pane background
+            const leftPane = e.target.closest('.left-pane');
+            if (leftPane) {
+                showContextMenu(e, "");
+                return;
+            }
+
+            // Check if right-clicked inside the detail-viewport background
+            const detailViewport = e.target.closest('#detail-viewport');
+            if (detailViewport) {
+                if (currentPath !== null) {
+                    showContextMenu(e, currentPath);
+                    return;
+                }
+            }
+        });
+
+         async function handleMenuCopy(pretty = false) {
+            if (activeContextMenuPath === null) return;
+            const val = getValueAtPath(dbData, activeContextMenuPath);
+            const key = activeContextMenuPath.split('.').pop();
+            
+            let textToCopy;
+            if (typeof val === 'string') {
+                textToCopy = val;
+            } else {
+                textToCopy = pretty ? JSON.stringify(val, null, 2) : JSON.stringify(val);
+            }
+            
+            clipboard = {
+                action: 'copy',
+                path: activeContextMenuPath,
+                value: JSON.parse(JSON.stringify(val)),
+                originalKey: key
+            };
+            
+            try {
+                await navigator.clipboard.writeText(textToCopy);
+                showToast(pretty ? "Copied (Pretty) to clipboard" : "Copied to clipboard");
+            } catch (err) {
+                console.error("Failed to write to clipboard:", err);
+                showToast("Copied locally");
+            }
+            
+            document.querySelectorAll('.tree-node-row').forEach(row => row.style.opacity = '1');
+        }
+
+        function handleMenuCut() {
+            if (activeContextMenuPath === null) return;
+            const val = getValueAtPath(dbData, activeContextMenuPath);
+            const key = activeContextMenuPath.split('.').pop();
+            clipboard = {
+                action: 'cut',
+                path: activeContextMenuPath,
+                value: JSON.parse(JSON.stringify(val)),
+                originalKey: key
+            };
+            
+            let textToCopy = typeof val === 'string' ? val : JSON.stringify(val);
+            try {
+                navigator.clipboard.writeText(textToCopy);
+                showToast("Cut to clipboard");
+            } catch (err) {
+                console.error("Failed to write to clipboard:", err);
+                showToast("Cut locally");
+            }
+            
+            document.querySelectorAll('.tree-node-row').forEach(row => row.style.opacity = '1');
+            const row = document.querySelector(`.tree-node-row[data-path="${activeContextMenuPath}"]`);
+            if (row) row.style.opacity = '0.5';
+        }
+
+        async function handleMenuRename() {
+            if (activeContextMenuPath === null || activeContextMenuPath === "") return;
+            const parts = activeContextMenuPath.split('.');
+            const oldKey = parts.pop();
+            const parentPath = parts.join('.');
+            
+            const newKey = prompt(`Rename key "${oldKey}" to:`, oldKey);
+            if (newKey === null) return;
+            const trimmed = newKey.trim();
+            if (!trimmed || trimmed === oldKey) return;
+            
+            if (trimmed.includes('.')) {
+                alert("Key name cannot contain dots (.)");
+                return;
+            }
+
+            const parentVal = getValueAtPath(dbData, parentPath);
+            if (parentVal && typeof parentVal === 'object' && !Array.isArray(parentVal)) {
+                if (trimmed in parentVal) {
+                    if (!confirm(`Key "${trimmed}" already exists. Overwrite?`)) {
+                        return;
+                    }
+                }
+                
+                showLoading(true, "Renaming key...");
+                try {
+                    const value = parentVal[oldKey];
+                    parentVal[trimmed] = value;
+                    delete parentVal[oldKey];
+                    
+                    await savePath(parentPath, parentVal);
+                    showToast("Key renamed!");
+                    
+                    if (currentPath === activeContextMenuPath) {
+                        currentPath = parentPath ? `${parentPath}.${trimmed}` : trimmed;
+                    } else if (currentPath && currentPath.startsWith(activeContextMenuPath + '.')) {
+                        currentPath = currentPath.replace(activeContextMenuPath, parentPath ? `${parentPath}.${trimmed}` : trimmed);
+                    }
+                    
+                    await fetchDb();
+                } catch (err) {
+                    alert("Failed to rename: " + err.message);
+                } finally {
+                    showLoading(false);
+                }
+            }
+        }
+
+        async function handleMenuPasteAction(actionType) {
+            if (activeContextMenuPath === null) return;
+            
+            let clipboardValue = null;
+            let originalKey = "pasted_item";
+            
+            try {
+                const text = await navigator.clipboard.readText();
+                if (text) {
+                    try {
+                        clipboardValue = JSON.parse(text);
+                    } catch (e) {
+                        clipboardValue = text;
+                    }
+                }
+            } catch (err) {
+                console.warn("Failed to read system clipboard, falling back to local:", err);
+            }
+            
+            if (clipboardValue === null && clipboard !== null) {
+                clipboardValue = clipboard.value;
+                originalKey = clipboard.originalKey;
+            }
+            
+            if (clipboardValue === null) {
+                alert("Clipboard is empty or could not be accessed.");
+                return;
+            }
+            
+            const targetPath = activeContextMenuPath;
+            const targetVal = getValueAtPath(dbData, targetPath);
+            
+            showLoading(true, "Pasting...");
+            try {
+                if (actionType === "paste") {
+                    if (targetPath === "") {
+                        alert("Cannot replace the root node.");
+                        showLoading(false);
+                        return;
+                    }
+                    
+                    const parts = targetPath.split('.');
+                    const key = parts.pop();
+                    const parentPath = parts.join('.');
+                    const parentVal = getValueAtPath(dbData, parentPath);
+                    
+                    if (parentVal && typeof parentVal === 'object') {
+                        if (Array.isArray(parentVal)) {
+                            const idx = parseInt(key, 10);
+                            if (!isNaN(idx)) {
+                                parentVal[idx] = clipboardValue;
+                                await savePath(parentPath, parentVal);
+                            }
+                        } else {
+                            delete parentVal[key];
+                            if (clipboardValue !== null && typeof clipboardValue === 'object' && !Array.isArray(clipboardValue)) {
+                                Object.assign(parentVal, clipboardValue);
+                            } else {
+                                parentVal[key] = clipboardValue;
+                            }
+                            await savePath(parentPath, parentVal);
+                        }
+                    }
+                } else if (actionType === "paste_into") {
+                    const isList = Array.isArray(targetVal);
+                    const isDict = (targetVal !== null && typeof targetVal === 'object' && !isList);
+                    
+                    if (isDict) {
+                        if (clipboardValue !== null && typeof clipboardValue === 'object' && !Array.isArray(clipboardValue)) {
+                            Object.assign(targetVal, clipboardValue);
+                            await savePath(targetPath, targetVal);
+                        } else {
+                            let newKey = prompt("Enter key name for pasted item:", originalKey);
+                            if (newKey === null) {
+                                showLoading(false);
+                                return;
+                            }
+                            newKey = newKey.trim();
+                            if (!newKey) {
+                                alert("Key name cannot be empty");
+                                showLoading(false);
+                                return;
+                            }
+                            if (newKey.includes('.')) {
+                                alert("Key name cannot contain dots (.)");
+                                showLoading(false);
+                                return;
+                            }
+                            targetVal[newKey] = clipboardValue;
+                            await savePath(targetPath, targetVal);
+                        }
+                    } else if (isList) {
+                        targetVal.push(clipboardValue);
+                        await savePath(targetPath, targetVal);
+                    } else {
+                        alert("Cannot paste into a primitive value. Use Paste to replace it.");
+                        showLoading(false);
+                        return;
+                    }
+                }
+                
+                if (clipboard && clipboard.action === 'cut' && clipboard.path !== targetPath) {
+                    await deletePath(clipboard.path);
+                    clipboard = null;
+                }
+                
+                showToast("Pasted successfully!");
+                await fetchDb();
+            } catch (err) {
+                console.error("Failed to paste:", err);
+                alert("Failed to paste: " + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function handleMenuAddChildKey() {
+            if (activeContextMenuPath === null) return;
+            const targetPath = activeContextMenuPath;
+            const targetVal = getValueAtPath(dbData, targetPath);
+            
+            const keyName = prompt("Enter new key name:");
+            if (keyName === null) return;
+            const trimmed = keyName.trim();
+            if (!trimmed) {
+                alert("Key name cannot be empty");
+                return;
+            }
+            if (trimmed.includes('.')) {
+                alert("Key name cannot contain dots (.)");
+                return;
+            }
+            
+            if (trimmed in targetVal) {
+                alert("Key already exists");
+                return;
+            }
+            
+            const typeChoice = prompt("Enter value type (string, number, boolean, object, array, null):", "string");
+            if (typeChoice === null) return;
+            
+            let val;
+            const t = typeChoice.trim().toLowerCase();
+            if (t === "object" || t === "dict") val = {};
+            else if (t === "array" || t === "list") val = [];
+            else if (t === "number" || t === "int" || t === "float") val = 0;
+            else if (t === "boolean" || t === "bool") val = false;
+            else if (t === "null" || t === "none") val = null;
+            else val = "";
+            
+            showLoading(true, "Adding key...");
+            try {
+                targetVal[trimmed] = val;
+                await savePath(targetPath, targetVal);
+                showToast("Key added successfully!");
+                expandedPaths.add(targetPath);
+                await fetchDb();
+            } catch (err) {
+                alert("Failed to add: " + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function handleMenuAddListItem() {
+            if (activeContextMenuPath === null) return;
+            const targetPath = activeContextMenuPath;
+            const targetVal = getValueAtPath(dbData, targetPath);
+            
+            const typeChoice = prompt("Enter item value type (string, number, boolean, object, array, null):", "string");
+            if (typeChoice === null) return;
+            
+            let val;
+            const t = typeChoice.trim().toLowerCase();
+            if (t === "object" || t === "dict") val = {};
+            else if (t === "array" || t === "list") val = [];
+            else if (t === "number" || t === "int" || t === "float") val = 0;
+            else if (t === "boolean" || t === "bool") val = false;
+            else if (t === "null" || t === "none") val = null;
+            else val = "";
+            
+            showLoading(true, "Adding item...");
+            try {
+                targetVal.push(val);
+                await savePath(targetPath, targetVal);
+                showToast("Item added successfully!");
+                expandedPaths.add(targetPath);
+                await fetchDb();
+            } catch (err) {
+                alert("Failed to add: " + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function handleMenuDelete() {
+            if (activeContextMenuPath === null || activeContextMenuPath === "") return;
+            if (!confirm(`Are you sure you want to delete "${activeContextMenuPath}"?`)) return;
+            
+            showLoading(true, "Deleting node...");
+            try {
+                await deletePath(activeContextMenuPath);
+                showToast("Deleted successfully!");
+                
+                if (currentPath === activeContextMenuPath || (currentPath && currentPath.startsWith(activeContextMenuPath + '.'))) {
+                    const parts = activeContextMenuPath.split('.');
+                    parts.pop();
+                    currentPath = parts.join('.');
+                }
+                
+                await fetchDb();
+            } catch (err) {
+                alert("Failed to delete: " + err.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function deleteSelectedPaths() {
+            const pathsToDelete = Array.from(selectedPaths).filter(p => p !== "");
+            if (pathsToDelete.length === 0) return;
+            
+            const msg = pathsToDelete.length === 1 
+                ? `Are you sure you want to delete the key "${pathsToDelete[0]}"? This action cannot be undone.`
+                : `Are you sure you want to delete the ${pathsToDelete.length} selected keys? This action cannot be undone.`;
+                
+            if (!confirm(msg)) {
+                return;
+            }
+
+            showLoading(true, `Deleting ${pathsToDelete.length} keys...`);
+            try {
+                const promises = pathsToDelete.map(path => 
+                    fetch(`/api/kv?path=${encodeURIComponent(path)}`, {
+                        method: "DELETE"
+                    }).then(res => {
+                        if (!res.ok) {
+                            return res.json().then(errData => {
+                                throw new Error(errData.detail || `Error deleting ${path}`);
+                            });
+                        }
+                    })
+                );
+                
+                await Promise.all(promises);
+                
+                showToast(`Deleted ${pathsToDelete.length} keys successfully!`);
+                selectedPaths.clear();
+                currentPath = "";
+                await fetchDb();
+            } catch (err) {
+                console.error("Failed to delete keys:", err);
+                alert("Failed to delete some keys: " + err.message);
+                await fetchDb();
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function downloadDatabase() {
+            if (!dbData) {
+                alert("No database loaded to download.");
+                return;
+            }
+            const jsonStr = JSON.stringify(dbData, null, 2);
+            const blob = new Blob([jsonStr], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = "kvstore_database.json";
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast("Database downloaded!");
+        }
+
+        window.onload = () => {
+            fetchDb();
+            initResizer();
+        };
+
+        function initResizer() {
+            const leftPane = document.getElementById("left-pane");
+            const resizer = document.getElementById("resizer");
+            if (!leftPane || !resizer) return;
+            
+            let isResizing = false;
+            
+            resizer.addEventListener("mousedown", (e) => {
+                isResizing = true;
+                resizer.classList.add("resizing");
+                document.body.style.cursor = "col-resize";
+                document.body.style.userSelect = "none";
+                e.preventDefault();
+            });
+            
+            window.addEventListener("mousemove", (e) => {
+                if (!isResizing) return;
+                const newWidth = e.clientX;
+                if (newWidth >= 250 && newWidth <= 800) {
+                    leftPane.style.width = `${newWidth}px`;
+                }
+            });
+            
+            window.addEventListener("mouseup", () => {
+                if (isResizing) {
+                    isResizing = false;
+                    resizer.classList.remove("resizing");
+                    document.body.style.cursor = "";
+                    document.body.style.userSelect = "";
+                }
+            });
+        }
+    </script>
+</body>
+</html>
