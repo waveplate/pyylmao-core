@@ -7,7 +7,7 @@ scheduler, output routing, and optional KV web explorer.
 ## Installation
 
 ```sh
-uv pip install https://github.com/waveplate/pyylmao-core/releases/download/v0.1.1/pyylmao_core-0.1.1-py3-none-any.whl
+uv pip install https://github.com/waveplate/pyylmao-core/releases/download/v0.1.2/pyylmao_core-0.1.2-py3-none-any.whl
 ```
 
 ## Building a wheel
