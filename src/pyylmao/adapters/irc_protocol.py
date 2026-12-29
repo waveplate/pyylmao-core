@@ -1,8 +1,8 @@
 """Normalize irctokens lines into pybot's established command event interface."""
 
 from dataclasses import dataclass, field
-from pathlib import Path
 
+from ircrobots.numerics import NUMERIC_NAMES
 from irctokens import Line, tokenise
 
 
@@ -25,15 +25,6 @@ class EventType(str):
         value = super().__new__(cls, name)
         value.code = code or name
         return value
-
-
-# Keep existing command subscriptions such as "namreply" and "whoisuser",
-# while also exposing their numeric code to CommandModule.triggered_by().
-NUMERIC_NAMES = {}
-for _row in Path(__file__).with_name('irc_numerics.txt').read_text().splitlines():
-    _parts = _row.partition('#')[0].split()
-    if len(_parts) == 2:
-        NUMERIC_NAMES[_parts[0]] = _parts[1]
 
 
 @dataclass

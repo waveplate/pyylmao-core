@@ -5,7 +5,7 @@ fancyjson @ https://github.com/waveplate/fancyjson/releases/download/v0.1.0/fanc
 fastapi
 html2irc @ git+https://github.com/waveplate/html2irc.git@f5241f1f13ae5db8c7a9bd3070f6bb5360bac34f
 irc3 @ git+https://github.com/waveplate/irc3.git@5c3322bf7369fc95abf7dee647f8a2134d83b5ea
-ircrobots @ git+https://github.com/waveplate/ircrobots.git@a28048fba4b910223ef0a23b9c751ffc4c641e02
+ircrobots @ git+https://github.com/waveplate/ircrobots.git@135fd7ba492712b7413cfc0a30ea00317b29dcb4
 irctokens~=2.0.2
 jq
 llm
