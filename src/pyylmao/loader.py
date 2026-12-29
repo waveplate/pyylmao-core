@@ -288,14 +288,60 @@ def block_unprepared_commands(names) -> None:
 def command_loaded(name: str) -> bool:
     return name in commands
 
-def toggle_command(name: str, enabled: bool):
+def _unload_command_module(name: str) -> None:
+    with _load_lock:
+        commands.pop(name, None)
+        module_name = f"pyylmao.commands.{name}"
+        prefix = f"pyylmao.commands.{name}."
+        for mod_name in list(sys.modules.keys()):
+            if mod_name.startswith(prefix):
+                del sys.modules[mod_name]
+        if module_name in sys.modules:
+            del sys.modules[module_name]
+        parent_pkg = sys.modules.get('pyylmao.commands')
+        if parent_pkg is not None and hasattr(parent_pkg, name):
+            delattr(parent_pkg, name)
+
+
+def toggle_command(name: str, enabled: bool, exception_if_missing: bool = True) -> bool:
     try:
         state_str = 'enable' if enabled else 'disable'
-        success = _toggle_command(name, enabled)
-        if success:
-            logger.info(f"Command '{name}' successfully {state_str}d.")
-        else:
+        success = _toggle_command(name, enabled, exception_if_missing=exception_if_missing)
+        if not success:
             logger.warning(f"Failed to {state_str} command '{name}', likely already {state_str}d")
+            return False
+
+        if enabled:
+            from pyylmao.command_repositories import prepare_commands
+
+            cfg = get_config()
+            failures = prepare_commands(
+                BASE_DIR,
+                {
+                    "enabled": [name],
+                    "command_repositories": cfg.get("command_repositories", []),
+                },
+            )
+            if name in failures:
+                _toggle_command(name, False, exception_if_missing=False)
+                raise ValueError(f"Command '{name}' could not load: {failures[name]}")
+
+            with _load_lock:
+                _unprepared_commands.discard(name)
+
+            commands_root = Path(BASE_DIR) / "src" / "commands"
+            _seed_command_and_sibling_kv_defaults(name, commands_root, force=True)
+
+            load_failures: Dict[str, str] = {}
+            load_commands(command_names=[name], force_reload=True, failures=load_failures)
+            if name in load_failures:
+                _toggle_command(name, False, exception_if_missing=False)
+                raise RuntimeError(f"Command '{name}' failed to load: {load_failures[name]}")
+        else:
+            _unload_command_module(name)
+
+        logger.info(f"Command '{name}' successfully {state_str}d.")
+        return True
     except Exception as e:
         logger.error(f"Error toggling command {name}: {e}")
         raise
@@ -411,10 +457,18 @@ def _merge_missing_defaults(current: dict, defaults: dict) -> int:
     return added
 
 
-def _seed_command_kv_defaults(module_name: str, cmd_dir: str) -> int:
+def _find_kv_initial_path(cmd_dir: str) -> Optional[str]:
+    for filename in ("_kv_initial.json", "kv_initial.json"):
+        candidate = os.path.join(cmd_dir, filename)
+        if os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+def _seed_command_kv_defaults(module_name: str, cmd_dir: str, *, force: bool = False) -> int:
     """Apply a command's versioned initializer without overwriting live state."""
-    defaults_path = os.path.join(cmd_dir, "_kv_initial.json")
-    if not os.path.isfile(defaults_path):
+    defaults_path = _find_kv_initial_path(cmd_dir)
+    if not defaults_path:
         return 0
 
     import json
@@ -428,7 +482,7 @@ def _seed_command_kv_defaults(module_name: str, cmd_dir: str) -> int:
 
     initializer_hash = hashlib.sha256(raw_defaults).hexdigest()
     metadata = KvContext("pyylmao.kv.initializers")
-    if metadata.get([module_name], default="").expect(str) == initializer_hash:
+    if not force and metadata.get([module_name], default="").expect(str) == initializer_hash:
         return 0
 
     kv = KvContext(f"commands.{module_name}")
@@ -443,6 +497,43 @@ def _seed_command_kv_defaults(module_name: str, cmd_dir: str) -> int:
             os.path.basename(defaults_path),
         )
     metadata.set([module_name], initializer_hash).expect()
+    return added
+
+
+def _seed_command_and_sibling_kv_defaults(
+    module_name: str,
+    commands_root: Path,
+    *,
+    force: bool = False,
+    _visited: Optional[set] = None,
+) -> int:
+    """Seed KV defaults for a command and any sibling commands in _command_dependencies.json."""
+    visited = _visited if _visited is not None else set()
+    if module_name in visited:
+        return 0
+    visited.add(module_name)
+
+    cmd_dir = commands_root / module_name
+    if not cmd_dir.is_dir():
+        return 0
+
+    added = 0
+    manifest = cmd_dir / "_command_dependencies.json"
+    if manifest.is_file():
+        import json
+
+        try:
+            deps = json.loads(manifest.read_text(encoding="utf-8"))
+        except Exception:
+            deps = []
+        if isinstance(deps, list):
+            for dep in deps:
+                if isinstance(dep, str) and dep:
+                    added += _seed_command_and_sibling_kv_defaults(
+                        dep, commands_root, force=force, _visited=visited
+                    )
+
+    added += _seed_command_kv_defaults(module_name, str(cmd_dir), force=force)
     return added
 
 def load_commands(
@@ -473,8 +564,7 @@ def load_commands(
                 continue
             
             try:
-                cmd_dir = os.path.dirname(init_py)
-                _seed_command_kv_defaults(module_name, cmd_dir)
+                _seed_command_and_sibling_kv_defaults(module_name, Path(cd))
                 commands[module_name] = _load_command_module(module_name, init_py, mtime)
                 logger.info(f"Loaded command '{module_name}'")
             except Exception as e:

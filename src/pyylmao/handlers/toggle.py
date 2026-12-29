@@ -1,5 +1,4 @@
-from pyylmao.config import enabled_in_conf
-from pyylmao.utils import toggle_command
+from pyylmao.loader import toggle_command
 
 metadata = {
     "pattern": r"^!(enable|disable)\s+(.+)$",
