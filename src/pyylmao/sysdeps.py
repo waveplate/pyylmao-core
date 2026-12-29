@@ -92,17 +92,23 @@ def find_missing_apt_packages(packages: Iterable[str]) -> list[str]:
     if not ordered or not shutil.which("dpkg-query"):
         return []
 
+    # Inspect both exact package names and virtual Provides (e.g. libmagic1t64 -> libmagic1).
     proc = subprocess.run(
-        ["dpkg-query", "-W", "-f=${Package}\t${Status}\n", *ordered],
+        ["dpkg-query", "-W", "-f=${Status}\t${Package}\t${Provides}\n"],
         capture_output=True,
         text=True,
         check=False,
     )
     installed: set[str] = set()
     for line in proc.stdout.splitlines():
-        parts = line.split("\t", 1)
-        if len(parts) == 2 and parts[1].strip() == "install ok installed":
-            installed.add(parts[0].strip())
+        parts = line.split("\t", 2)
+        if len(parts) >= 2 and parts[0].strip() == "install ok installed":
+            installed.add(parts[1].strip())
+            if len(parts) == 3 and parts[2].strip():
+                for item in parts[2].split(","):
+                    prov = item.strip().split(" ", 1)[0].strip()
+                    if prov:
+                        installed.add(prov)
     return [pkg for pkg in ordered if pkg not in installed]
 
 
@@ -113,7 +119,8 @@ def ensure_system_packages(packages: Iterable[str]) -> list[str]:
     missing = find_missing_apt_packages(packages)
     if not missing:
         return []
-    if not shutil.which("apt-get"):
+    apt_get = shutil.which("apt-get")
+    if not apt_get:
         logger.warning("Missing system packages %s, but apt-get is unavailable", ", ".join(missing))
         return []
 
@@ -127,13 +134,13 @@ def ensure_system_packages(packages: Iterable[str]) -> list[str]:
     env = {**os.environ, "DEBIAN_FRONTEND": "noninteractive"}
     logger.info("Installing missing system packages: %s", ", ".join(missing))
     subprocess.run(
-        [*prefix, "apt-get", "update", "-qq"],
+        [*prefix, apt_get, "update", "-qq"],
         check=True,
         stdin=subprocess.DEVNULL,
         env=env,
     )
     subprocess.run(
-        [*prefix, "apt-get", "install", "-y", "--no-install-recommends", *missing],
+        [*prefix, apt_get, "install", "-y", "--no-install-recommends", *missing],
         check=True,
         stdin=subprocess.DEVNULL,
         env=env,
