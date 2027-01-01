@@ -1,8 +1,11 @@
 # pyylmao-core
 
-Core runtime package (`pyylmao`) for the modular Pybot IRC bot: IRC adapter,
-command loader/installer, SQLite KV store, chat history archive, ACL engine,
-scheduler, output routing, and optional KV web explorer.
+To set up and run the IRC bot, start with the
+[pyylmao bot repository](https://github.com/waveplate/pyylmao) and its deployment guide.
+
+This repository provides the bot's core runtime package (`pyylmao`), including
+the IRC adapter, command loader and installer, SQLite KV store, chat history
+archive, ACL engine, scheduler, output routing, and optional KV web explorer.
 
 ## Installation
 
